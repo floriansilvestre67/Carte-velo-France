@@ -468,9 +468,17 @@
 
   function dessiner(trajet, depart, arrivee, etapes) {
     effacerTrace();
+    // Bande verte large, dessinée SOUS les pistes CyclOSM : quand l'itinéraire emprunte une piste,
+    // le trait de la piste reste visible au milieu de la bande (les deux informations restent lisibles).
+    if (!carte.getPane("calqueItineraire")) {
+      carte.createPane("calqueItineraire");
+      carte.getPane("calqueItineraire").style.zIndex = 440;          // pistes CyclOSM : 450
+      carte.getPane("calqueItineraire").style.pointerEvents = "none";
+    }
+    var opts = { pane: "calqueItineraire", interactive: false, lineCap: "round", lineJoin: "round" };
     etat.couche = L.layerGroup([
-      L.polyline(trajet.ligne, { color: "#ffffff", weight: 9, opacity: 0.9, interactive: false }),
-      L.polyline(trajet.ligne, { color: "#0a5a42", weight: 5, opacity: 1, interactive: false })
+      L.polyline(trajet.ligne, L.extend({ color: "#0a5a42", weight: 14, opacity: 0.9 }, opts)),
+      L.polyline(trajet.ligne, L.extend({ color: "#bfe6d2", weight: 8, opacity: 1 }, opts))
     ]).addTo(carte);
     var m = [L.marker([depart.lat, depart.lon], { icon: icone("A", "repere-depart"), title: "Départ", keyboard: false }),
              L.marker([arrivee.lat, arrivee.lon], { icon: icone("B", "repere-arrivee"), title: "Arrivée", keyboard: false })];
