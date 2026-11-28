@@ -22,7 +22,8 @@ def points(sortie, dep):
 def test_classes_et_categories():
     assert poi.classes("https://x/core#Museum|http://schema.org/Museum") == {"museum"}
     assert poi.categorie_datatourisme({"culturalsite", "library"}, "Médiathèque") is None
-    assert poi.categorie_datatourisme({"equipmentrental"}, "Location de vélos") == poi.C_SERVICE
+    assert poi.categorie_datatourisme({"equipmentrental"}, "Location de vélos") is None
+    assert poi.categorie_datatourisme({"bikerental"}, "Vélos du lac") is None
     assert poi.categorie_datatourisme({"equipmentrental"}, "Location de kayaks") is None
     assert poi.categorie_datatourisme({"cyclingtour", "tour"}, "Boucle") == poi.C_ITINERAIRE
     assert poi.coordonnees("48.39, 4.52") == (48.39, 4.52)
@@ -37,7 +38,10 @@ def test_selection_et_dedoublonnage(res):
     assert "Hôtel du Centre" not in noms and "Médiathèque" not in noms and "Location de kayaks" not in noms
     assert "Sentier pédestre" not in noms
     assert cat(noms["Boucle des volcans à vélo"]) == "Itinéraire vélo"
-    assert cat(noms["Location de vélos du lac"]) == "Location ou réparation de vélos"
+    assert "Location de vélos du lac" not in noms          # services vélo : jamais retenus
+    assert "Location ou réparation de vélos" not in f["categories"]
+    # Note d'intérêt : label officiel, notoriété, description, office de tourisme
+    assert all(0 <= p["interet"] <= 100 for p in pts)
     assert cat(noms["Jardin Lecoq"]) == "Parc ou jardin" and cat(noms["Plage du lac"]) == "Nature et point de vue"
     # Église : DATAtourisme + Mérimée à 11 m -> un seul lieu, devenu monument historique classé
     eglises = [p for p in pts if p["nom"] == "Église Notre-Dame"]
@@ -45,6 +49,7 @@ def test_selection_et_dedoublonnage(res):
     # Musée : DATAtourisme + Muséofile (noms proches, 70 m) -> un seul, statut musée de France
     musees = [p for p in pts if cat(p) == "Musée"]
     assert len(musees) == 1 and musees[0]["statut"] == "musée de France"
+    assert musees[0]["interet"] >= 30
     assert noms["Jardin Lecoq"]["commune"].startswith("63")
     assert "Sans coordonnées" not in noms
     _, pts69 = points(sortie, "69")
@@ -94,3 +99,9 @@ def test_recalcul_hebdomadaire_et_reprise(monde, monkeypatch):
     meta, _, _, s3 = lancer(monde, "v3", urls=urls, precedent=base)
     assert meta["sources"]["poi"]["statut"] == "reprise"        # recalcul forcé mais source en panne
     assert (s3 / "poi" / "63.json").exists()
+
+
+def test_note_interet():
+    assert poi.note_interet({"statut": "classé MH", "pages": 50, "desc": "x" * 80, "src": "DATAtourisme"}) == 100
+    assert poi.note_interet({"statut": "inscrit MH", "pages": 5, "desc": "", "src": "Mérimée"}) == 25
+    assert poi.note_interet({"statut": "", "desc": "court", "src": "DATAtourisme"}) == 10

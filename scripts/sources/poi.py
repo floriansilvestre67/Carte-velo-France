@@ -17,12 +17,19 @@ Sélection des « lieux les plus remarquables » (pour ne pas couvrir les villes
   - autre patrimoine non protégé : écarté ;
   - parcs et jardins : seulement les jardins remarquables ;
   - nature, points de vue et itinéraires vélo : seulement ceux qui ont une vraie description ;
-  - location et réparation de vélos : tous (utiles aux cyclistes).
+  - location et réparation de vélos : écartées (ce ne sont pas des lieux à visiter).
+
+Note d'intérêt (0 à 100) de chaque lieu retenu, pour classer les lieux d'une ville et choisir
+les étapes d'un trajet touristique ; elle ne repose que sur des critères vérifiables :
+  - label officiel : musée de France, monument classé ou jardin remarquable 30, monument inscrit 15 ;
+  - notoriété (monuments) : 2 points par page Wikimedia, au plus 40 ;
+  - description d'au moins 80 caractères : 20 ;
+  - lieu décrit par un office de tourisme (DATAtourisme) : 10.
 
 Sélection DATAtourisme (classes de l'ontologie, dernier segment de l'URI) :
   gardés  : sites culturels et patrimoine, musées, parcs et jardins, patrimoine naturel,
-            itinéraires vélo (CyclingTour), location et réparation de vélos ;
-  écartés : hébergement, restauration, événements, commerces, fermes, bibliothèques, salles.
+            itinéraires vélo (CyclingTour) ;
+  écartés : location et réparation de vélos, hébergement, restauration, événements, commerces, fermes, bibliothèques, salles.
 
 Dédoublonnage : un monument ou un musée officiel qui correspond à un lieu DATAtourisme de la
 même famille (moins de 150 m et noms proches, ou moins de 30 m) n'est gardé qu'une fois ;
@@ -42,7 +49,7 @@ from pathlib import Path
 
 from sources.communes import departement_du_code
 
-VERSION = 4  # à augmenter quand la sélection change : force le recalcul sans attendre la semaine
+VERSION = 5  # à augmenter quand la sélection change : force le recalcul sans attendre la semaine
 ID_JARDINS = "liste-des-jardins-remarquables"     # identifiant lisible du jeu sur data.gouv.fr
 
 # Notoriété des monuments : nombre de pages Wikimedia de l'élément Wikidata qui porte la référence Mérimée
@@ -60,8 +67,8 @@ csv.field_size_limit(min(sys.maxsize, 2 ** 31 - 1))
 
 # Catégories publiées (l'ordre sert aussi de priorité pour « les incontournables »)
 CATEGORIES = ["Musée", "Monument historique", "Patrimoine", "Parc ou jardin", "Nature et point de vue",
-              "Itinéraire vélo", "Location ou réparation de vélos"]
-C_MUSEE, C_MH, C_PATRIMOINE, C_PARC, C_NATURE, C_ITINERAIRE, C_SERVICE = range(7)
+              "Itinéraire vélo"]
+C_MUSEE, C_MH, C_PATRIMOINE, C_PARC, C_NATURE, C_ITINERAIRE = range(6)
 FAMILLE = {C_MUSEE: "musee", C_MH: "patrimoine", C_PATRIMOINE: "patrimoine", C_PARC: "parc"}
 
 CLASSES_MUSEE = {"museum"}
@@ -74,13 +81,13 @@ CLASSES_PARC = {"parkandgarden", "park", "garden", "botanicalgarden"}
 CLASSES_NATURE = {"naturalheritage", "pointofview", "viewpoint", "landform", "beach", "lake", "waterfall", "cave",
                   "forest", "naturalreserve", "naturalpark", "geologicalsite", "gorge", "river"}
 CLASSES_ITINERAIRE = {"cyclingtour"}
-CLASSES_SERVICE = {"bikestationordepot", "bikerental"}
-CLASSES_SERVICE_SI_VELO = {"equipmentrental", "equipmentrentalshop", "rental", "equipmentrepairshop", "repairshop"}
+# Location et réparation (de vélos ou d'autre chose) : services, pas des lieux à visiter
+CLASSES_SERVICE = {"bikestationordepot", "bikerental", "equipmentrental", "equipmentrentalshop", "rental",
+                   "equipmentrepairshop", "repairshop"}
 CLASSES_EXCLUES = {"accommodation", "foodestablishment", "restaurant", "hotel", "camping", "campsite", "gite",
                    "bedandbreakfast", "holidayresort", "rentalaccommodation", "library", "movietheater", "theater",
                    "conventioncentre", "farm", "teachingfarm", "store", "shop", "event", "entertainmentandevent",
                    "winecellar", "bar", "casino"}
-MOTS_VELO = re.compile(r"v[ée]lo|bike|cycl|vtt|vtc", re.I)
 
 
 def _norm(t) -> str:
@@ -99,14 +106,12 @@ def classes(categories: str) -> set[str]:
 
 
 def categorie_datatourisme(cl: set[str], nom: str) -> int | None:
-    if cl & CLASSES_EXCLUES:
+    if cl & CLASSES_EXCLUES or cl & CLASSES_SERVICE:
         return None
     if cl & CLASSES_MUSEE:
         return C_MUSEE
     if cl & CLASSES_ITINERAIRE:
         return C_ITINERAIRE
-    if cl & CLASSES_SERVICE or (cl & CLASSES_SERVICE_SI_VELO and MOTS_VELO.search(nom or "")):
-        return C_SERVICE
     if cl & CLASSES_PARC:          # avant le patrimoine : DATAtourisme range aussi les parcs en « site culturel »
         return C_PARC
     if cl & CLASSES_PATRIMOINE:
@@ -307,7 +312,7 @@ def dedoublonner(datatourisme: list[dict], officiels: list[dict], stats: dict) -
     return datatourisme + gardes
 
 
-CHAMPS = ["lat", "lon", "nom", "categorie", "commune", "source", "lien", "description", "statut"]
+CHAMPS = ["lat", "lon", "nom", "categorie", "commune", "source", "lien", "description", "statut", "interet"]
 SOURCES = ["DATAtourisme", "Mérimée", "Muséofile", "Jardins remarquables"]
 STATUT_JARDIN = "jardin remarquable"
 
@@ -376,6 +381,7 @@ def selectionner(lieux: list[dict], notoriete: dict[str, int] | None, stats: dic
             ref = reference_merimee(p)
             if notoriete is not None:
                 n = notoriete.get(ref, 0) if ref else 0
+                p["pages"] = n
                 pages[min(n, 30)] += 1
                 ok = n >= SEUIL_NOTORIETE
             else:                                  # repli sans Wikidata
@@ -387,7 +393,7 @@ def selectionner(lieux: list[dict], notoriete: dict[str, int] | None, stats: dic
         elif cat in (C_NATURE, C_ITINERAIRE):
             ok = desc_ok
         else:
-            ok = True
+            ok = False
         stats["selection_" + ("gardes" if ok else "ecartes")] += 1
         if ok:
             gardes.append(p)
@@ -395,6 +401,18 @@ def selectionner(lieux: list[dict], notoriete: dict[str, int] | None, stats: dic
     if notoriete is not None:
         stats["monuments_par_seuil"] = {str(k): sum(v for n, v in pages.items() if n >= k) for k in range(1, 21)}
     return gardes
+
+
+LABELS = {"musée de France": 30, "classé MH": 30, STATUT_JARDIN: 30, "inscrit MH": 15}
+
+
+def note_interet(p: dict) -> int:
+    """Note d'intérêt sur 100 (barème en tête de fichier)."""
+    note = LABELS.get(p.get("statut") or "", 0)
+    note += min(2 * int(p.get("pages") or 0), 40)
+    note += 20 if len(p.get("desc") or "") >= LONGUEUR_DESCRIPTION else 0
+    note += 10 if p.get("src") == "DATAtourisme" else 0
+    return min(note, 100)
 
 
 def calculer(client, travail: Path, codes_valides: set[str], localisateur_dep, localisateur_communes=None) -> dict:
@@ -428,7 +446,7 @@ def calculer(client, travail: Path, codes_valides: set[str], localisateur_dep, l
     for p in tous:
         par_dep.setdefault(p["dep"], []).append([
             round(p["lat"], 5), round(p["lon"], 5), p["nom"], p["cat"], p["com"] or "",
-            SOURCES.index(p["src"]), p["lien"], p["desc"], p["statut"]])
+            SOURCES.index(p["src"]), p["lien"], p["desc"], p["statut"], note_interet(p)])
     comptes = Counter(CATEGORIES[p["cat"]] for p in tous)
     if not tous:
         raise ValueError("Aucun point d'intérêt retenu")

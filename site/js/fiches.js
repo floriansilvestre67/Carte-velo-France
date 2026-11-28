@@ -103,8 +103,10 @@
       '" text-anchor="end">' + annees[annees.length - 1] + '</text><text x="0" y="10">max ' + max + "</text></svg>";
   }
 
-  /* Priorité des « incontournables » : musées de France, monuments classés, puis le reste par catégorie */
+  /* Priorité des « incontournables » : la note d'intérêt (0 à 100) calculée par le script ;
+     anciens fichiers sans note : musées de France, monuments classés, puis le reste par catégorie */
   function priorite(k) {
+    if (typeof k.interet === "number") return -k.interet;
     if (k.statut === "musée de France") return 0;
     if (k.statut === "classé MH") return 1;
     return 2 + k.categorie + (k.statut === "inscrit MH" ? 0 : 0.5);
@@ -114,7 +116,7 @@
     CVF.fichier("poi/" + dep + ".json").then(function (f) {
       if (!estToujoursAffiche()) return;
       var lieux = f.points.map(function (p) { var k = {}; f.champs.forEach(function (c, i) { k[c] = p[i]; }); k.brut = p; return k; })
-        .filter(function (k) { return k.commune === code; });
+        .filter(function (k) { return k.commune === code && k.categorie < calques.POI_COULEURS.length; });
       if (!lieux.length) { cible.innerHTML = '<p class="note-ville">Aucun lieu recensé dans cette commune.</p>'; return; }
       var compte = f.categories.map(function () { return 0; });
       lieux.forEach(function (k) { compte[k.categorie]++; });
