@@ -239,6 +239,9 @@ input[type="search"] {
   background: rgba(98, 80, 214, 0.9); color: #fff; border: 2px solid #fff; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.78rem;
 }
+.legende-pistes { display: flex !important; flex-direction: column; gap: 3px; }
+.legende-pistes span { display: inline-flex; align-items: center; gap: 6px; }
+.legende-pistes svg { flex: none; }
 .legende-poi { display: flex !important; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
 .legende-poi span, .liste-lieux i { display: inline-flex; align-items: center; gap: 4px; }
 .legende-poi i, .liste-lieux i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
@@ -332,6 +335,7 @@ input[type="search"] {
 }
 
 .legendes-calques { font-size: 0.85rem; color: var(--encre-douce); }
+.legende-simple .legendes-calques { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0,0,0,.1); font-size: 0.8rem; }
 .legendes-calques .legende-calque { margin: 0; }
 .legendes-calques .legende-calque + .legende-calque { margin-top: 8px; }
 

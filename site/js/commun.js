@@ -297,6 +297,17 @@
       var el = options.legendes;
       if (!el) return;
       var html = "";
+      if (actifs.cyclosm) {
+        // Codes de tracé de CyclOSM : trait plein, tirets, tirets espacés
+        var trait = function (tirets) {
+          return '<svg viewBox="0 0 28 8" width="28" height="8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4" ' +
+            'stroke="#1d4fd8" stroke-width="3"' + (tirets ? ' stroke-dasharray="' + tirets + '"' : "") + "/></svg>";
+        };
+        html += '<p class="legende-calque legende-pistes" title="Piste : séparée des voitures ; bande : peinte sur la chaussée ; voie partagée : couloir de bus ouvert aux vélos">' +
+          "<span>" + trait("") + "Piste cyclable</span>" +
+          "<span>" + trait("5 3") + "Bande cyclable</span>" +
+          "<span>" + trait("3 6") + "Voie partagée</span></p>";
+      }
       if (actifs.stationnement) {
         html += '<p class="legende-calque legende-stat"><i class="pt-secu" aria-hidden="true"></i>Stationnement sécurisé (accroche cadre)' +
           '<i class="pt-simple" aria-hidden="true"></i>autre</p>';

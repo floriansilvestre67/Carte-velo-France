@@ -295,6 +295,7 @@
     dessinerLegende();
     calques = CVF.creerCalques(carte, { departementsVisibles: departementsVisibles,
                                         villeActive: function () { return !!etat.ville; },
+                                        legendes: $("legendes-calques"),
                                         surChangement: majAdresse });
     // Recherche : communes et départements (nom ou numéro)
     recherche = RechercheVille.attacher($("recherche-ville"), $("suggestions-ville"), function (v) {
