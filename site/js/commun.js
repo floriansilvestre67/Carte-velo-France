@@ -89,17 +89,16 @@
   var ZOOM_DETAIL = 11;   // stationnement et lieux : chargés seulement en zoomant sur une ville
 
   // Lieux à visiter : couleurs catégorielles validées (outil dataviz) ; le pictogramme porte aussi la catégorie.
-  var POI_COULEURS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6"];
+  var POI_COULEURS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"];
   var POI_PICTOS = [
     '<path d="M3 13h10M4 6h8M5 6v6M8 6v6M11 6v6M3 6l5-3 5 3" />',                 // musée : colonnes
     '<path d="M3 13V6l2-1v2l2-1v2l2-1V6l2-1v8M3 13h10" />',                        // monument : créneaux
     '<path d="M8 2v3M6.5 3.5h3M4 13V8l4-3 4 3v5M7 13v-3h2v3" />',                    // patrimoine : chapelle
     '<path d="M8 13v-3M8 10c-3 0-4-2-4-4 0-2 2-4 4-4s4 2 4 4c0 2-1 4-4 4z" />',     // parc : arbre
     '<path d="M2 13l4-7 3 4 2-3 3 6z" />',                                         // nature : montagne
-    '<circle cx="4.5" cy="10.5" r="2.5"/><circle cx="11.5" cy="10.5" r="2.5"/><path d="M4.5 10.5L7 6h3l1.5 4.5M7 6l1 4.5" />', // vélo
-    '<path d="M10 3a3 3 0 0 0-3 4L3 11l2 2 4-4a3 3 0 0 0 4-3l-2 1-1-1 1-2z" />'      // clé
+    '<circle cx="4.5" cy="10.5" r="2.5"/><circle cx="11.5" cy="10.5" r="2.5"/><path d="M4.5 10.5L7 6h3l1.5 4.5M7 6l1 4.5" />'  // vélo
   ];
-  var POI_NOMS_COURTS = ["Musée", "Monument historique", "Patrimoine", "Parc ou jardin", "Nature", "Itinéraire vélo", "Location, réparation"];
+  var POI_NOMS_COURTS = ["Musée", "Monument historique", "Patrimoine", "Parc ou jardin", "Nature", "Itinéraire vélo"];
 
   // Bascules : ordre, libellé court, infobulle, pictogramme
   var BASCULES = [
@@ -259,6 +258,8 @@
     function chargerPoi(dep) {
       if (poiCharges[dep]) return poiCharges[dep];
       poiCharges[dep] = fichier("poi/" + dep + ".json").then(function (f) {
+        // filtre de sécurité : un ancien fichier repris pourrait encore contenir des services vélo
+        f.points = f.points.filter(function (p) { return p[3] < POI_COULEURS.length; });
         calquePoi().addLayers(f.points.map(function (p) {
           var m = L.marker([p[0], p[1]], { icon: iconePoi(p[3]), title: p[2], keyboard: true });
           m.bindPopup(function () { return popupPoi(f, p); });

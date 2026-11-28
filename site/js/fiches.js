@@ -114,7 +114,7 @@
     CVF.fichier("poi/" + dep + ".json").then(function (f) {
       if (!estToujoursAffiche()) return;
       var lieux = f.points.map(function (p) { var k = {}; f.champs.forEach(function (c, i) { k[c] = p[i]; }); k.brut = p; return k; })
-        .filter(function (k) { return k.commune === code; });
+        .filter(function (k) { return k.commune === code && k.categorie < calques.POI_COULEURS.length; });
       if (!lieux.length) { cible.innerHTML = '<p class="note-ville">Aucun lieu recensé dans cette commune.</p>'; return; }
       var compte = f.categories.map(function () { return 0; });
       lieux.forEach(function (k) { compte[k.categorie]++; });
@@ -146,6 +146,9 @@
         (rang ? '<span class="rang">' + ordinal(rang.rang) + " sur " + rang.sur + " dans le département</span>" : "") + "</td></tr>";
     };
     var html = '<p class="sous-titre-ville">' + echapper(dep.nom || f.dep) + (dep.region_nom ? ", " + echapper(dep.region_nom) : "") + "</p>";
+    // Les lieux à voir passent en premier, avant les statistiques détaillées
+    html += '<h3 class="titre-section-ville">Lieux à voir</h3><div class="lieux-ville"><p class="indispo">Chargement…</p></div>';
+    html += '<h3 class="titre-section-ville">En chiffres</h3>';
     html += "<table>";
     html += '<tr class="groupe"><th scope="rowgroup" colspan="2">Population et surface</th></tr>';
     html += ligne("Population", pop != null ? fmt0(pop) + " hab." : null);
@@ -202,7 +205,6 @@
         "</tbody></table></details>";
       html += '<p class="note-ville">Accidents corporels constatés par les forces de l\'ordre (fichiers BAAC de l\'ONISR).</p>';
     }
-    html += '<h3 class="titre-section-ville">Lieux à voir</h3><div class="lieux-ville"><p class="indispo">Chargement…</p></div>';
     html += '<p><a class="lien-stats-ville" href="statistiques.html?ville=' + encodeURIComponent(code) + '">Voir toutes les statistiques de cette ville</a></p>';
     cible.innerHTML = html;
 
