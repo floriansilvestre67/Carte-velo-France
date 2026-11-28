@@ -103,10 +103,8 @@
       '" text-anchor="end">' + annees[annees.length - 1] + '</text><text x="0" y="10">max ' + max + "</text></svg>";
   }
 
-  /* Priorité des « incontournables » : la note d'intérêt (0 à 100) calculée par le script ;
-     anciens fichiers sans note : musées de France, monuments classés, puis le reste par catégorie */
+  /* Priorité des « incontournables » : musées de France, monuments classés, puis le reste par catégorie */
   function priorite(k) {
-    if (typeof k.interet === "number") return -k.interet;
     if (k.statut === "musée de France") return 0;
     if (k.statut === "classé MH") return 1;
     return 2 + k.categorie + (k.statut === "inscrit MH" ? 0 : 0.5);
@@ -148,6 +146,9 @@
         (rang ? '<span class="rang">' + ordinal(rang.rang) + " sur " + rang.sur + " dans le département</span>" : "") + "</td></tr>";
     };
     var html = '<p class="sous-titre-ville">' + echapper(dep.nom || f.dep) + (dep.region_nom ? ", " + echapper(dep.region_nom) : "") + "</p>";
+    // Les lieux à voir passent en premier, avant les statistiques détaillées
+    html += '<h3 class="titre-section-ville">Lieux à voir</h3><div class="lieux-ville"><p class="indispo">Chargement…</p></div>';
+    html += '<h3 class="titre-section-ville">En chiffres</h3>';
     html += "<table>";
     html += '<tr class="groupe"><th scope="rowgroup" colspan="2">Population et surface</th></tr>';
     html += ligne("Population", pop != null ? fmt0(pop) + " hab." : null);
@@ -204,7 +205,6 @@
         "</tbody></table></details>";
       html += '<p class="note-ville">Accidents corporels constatés par les forces de l\'ordre (fichiers BAAC de l\'ONISR).</p>';
     }
-    html += '<h3 class="titre-section-ville">Lieux à voir</h3><div class="lieux-ville"><p class="indispo">Chargement…</p></div>';
     html += '<p><a class="lien-stats-ville" href="statistiques.html?ville=' + encodeURIComponent(code) + '">Voir toutes les statistiques de cette ville</a></p>';
     cible.innerHTML = html;
 

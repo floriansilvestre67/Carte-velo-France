@@ -19,13 +19,6 @@ Sélection des « lieux les plus remarquables » (pour ne pas couvrir les villes
   - nature, points de vue et itinéraires vélo : seulement ceux qui ont une vraie description ;
   - location et réparation de vélos : écartées (ce ne sont pas des lieux à visiter).
 
-Note d'intérêt (0 à 100) de chaque lieu retenu, pour classer les lieux d'une ville et choisir
-les étapes d'un trajet touristique ; elle ne repose que sur des critères vérifiables :
-  - label officiel : musée de France, monument classé ou jardin remarquable 30, monument inscrit 15 ;
-  - notoriété (monuments) : 2 points par page Wikimedia, au plus 40 ;
-  - description d'au moins 80 caractères : 20 ;
-  - lieu décrit par un office de tourisme (DATAtourisme) : 10.
-
 Sélection DATAtourisme (classes de l'ontologie, dernier segment de l'URI) :
   gardés  : sites culturels et patrimoine, musées, parcs et jardins, patrimoine naturel,
             itinéraires vélo (CyclingTour) ;
@@ -312,7 +305,7 @@ def dedoublonner(datatourisme: list[dict], officiels: list[dict], stats: dict) -
     return datatourisme + gardes
 
 
-CHAMPS = ["lat", "lon", "nom", "categorie", "commune", "source", "lien", "description", "statut", "interet"]
+CHAMPS = ["lat", "lon", "nom", "categorie", "commune", "source", "lien", "description", "statut"]
 SOURCES = ["DATAtourisme", "Mérimée", "Muséofile", "Jardins remarquables"]
 STATUT_JARDIN = "jardin remarquable"
 
@@ -381,7 +374,6 @@ def selectionner(lieux: list[dict], notoriete: dict[str, int] | None, stats: dic
             ref = reference_merimee(p)
             if notoriete is not None:
                 n = notoriete.get(ref, 0) if ref else 0
-                p["pages"] = n
                 pages[min(n, 30)] += 1
                 ok = n >= SEUIL_NOTORIETE
             else:                                  # repli sans Wikidata
@@ -401,18 +393,6 @@ def selectionner(lieux: list[dict], notoriete: dict[str, int] | None, stats: dic
     if notoriete is not None:
         stats["monuments_par_seuil"] = {str(k): sum(v for n, v in pages.items() if n >= k) for k in range(1, 21)}
     return gardes
-
-
-LABELS = {"musée de France": 30, "classé MH": 30, STATUT_JARDIN: 30, "inscrit MH": 15}
-
-
-def note_interet(p: dict) -> int:
-    """Note d'intérêt sur 100 (barème en tête de fichier)."""
-    note = LABELS.get(p.get("statut") or "", 0)
-    note += min(2 * int(p.get("pages") or 0), 40)
-    note += 20 if len(p.get("desc") or "") >= LONGUEUR_DESCRIPTION else 0
-    note += 10 if p.get("src") == "DATAtourisme" else 0
-    return min(note, 100)
 
 
 def calculer(client, travail: Path, codes_valides: set[str], localisateur_dep, localisateur_communes=None) -> dict:
@@ -446,7 +426,7 @@ def calculer(client, travail: Path, codes_valides: set[str], localisateur_dep, l
     for p in tous:
         par_dep.setdefault(p["dep"], []).append([
             round(p["lat"], 5), round(p["lon"], 5), p["nom"], p["cat"], p["com"] or "",
-            SOURCES.index(p["src"]), p["lien"], p["desc"], p["statut"], note_interet(p)])
+            SOURCES.index(p["src"]), p["lien"], p["desc"], p["statut"]])
     comptes = Counter(CATEGORIES[p["cat"]] for p in tous)
     if not tous:
         raise ValueError("Aucun point d'intérêt retenu")
