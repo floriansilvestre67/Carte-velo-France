@@ -424,11 +424,13 @@
       "</form>" +
       '<div class="resultat-itineraire" id="it-resultat" aria-live="polite" hidden></div>';
     main.appendChild(p);
+    CVF.poignee(p);
   }
 
   function ouvrir() {
     CVF.page.modeItineraire(true);
     $("panneau-itineraire").hidden = false;
+    CVF.poignee($("panneau-itineraire"));
     $("bouton-itineraire").setAttribute("aria-expanded", "true");
     if (!etat.depart) $("it-depart").focus(); else if (!etat.arrivee) $("it-arrivee").focus();
   }
@@ -591,6 +593,7 @@
     el.innerHTML = html;
     el.hidden = false;
     $("panneau-itineraire").classList.add("a-resultat");     // sur téléphone : le formulaire se replie
+    CVF.poignee($("panneau-itineraire"));                     // et le panneau réduit se rouvre
     $("it-modifier").addEventListener("click", function () {
       $("panneau-itineraire").classList.remove("a-resultat");
       $("it-depart").focus();
