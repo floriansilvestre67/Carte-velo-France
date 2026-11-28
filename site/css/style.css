@@ -335,6 +335,7 @@ input[type="search"] {
 }
 
 .legendes-calques { font-size: 0.85rem; color: var(--encre-douce); }
+.legende-simple .legendes-calques { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0,0,0,.1); font-size: 0.8rem; }
 .legendes-calques .legende-calque { margin: 0; }
 .legendes-calques .legende-calque + .legende-calque { margin-top: 8px; }
 
