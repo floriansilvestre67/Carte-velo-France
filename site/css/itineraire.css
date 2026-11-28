@@ -1,0 +1,146 @@
+/* Itinéraire à vélo et « Me localiser » (js/itineraire.js).
+   Au repos, seuls deux boutons s'ajoutent à la carte ; le reste n'apparaît qu'à la demande. */
+
+/* Bouton « Itinéraire », à droite de la recherche */
+.recherche-flottante { width: min(340px, calc(100% - 330px)); }
+.bouton-itineraire {
+  position: absolute; top: 0; left: calc(100% + 8px); display: inline-flex; align-items: center; gap: 7px;
+  min-height: 46px; padding: 0 16px 0 13px; border: 1px solid #b9c6c2; border-radius: 999px; background: #ffffff;
+  color: var(--encre); font: inherit; font-size: 0.9rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(31, 42, 46, 0.18);
+}
+.bouton-itineraire svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bouton-itineraire:hover { border-color: var(--vert-fonce); }
+.bouton-itineraire[aria-expanded="true"] { background: var(--vert-fonce); border-color: var(--vert-fonce); color: #ffffff; }
+.bouton-itineraire:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+
+/* Mode itinéraire : la recherche de ville et la fiche s'effacent */
+.mode-itineraire .recherche-flottante > input,
+.mode-itineraire .recherche-flottante > .loupe,
+.mode-itineraire #suggestions-ville { visibility: hidden; }
+.mode-itineraire .fiche-courte { display: none !important; }
+
+/* Panneau : à la place de la fiche courte */
+.panneau-itineraire {
+  position: absolute; z-index: 960; top: 70px; left: 12px; width: 330px; max-height: calc(100% - 82px); overflow-y: auto;
+  padding: 14px 16px 16px; background: #ffffff; border-radius: 12px; box-shadow: 0 4px 16px rgba(31, 42, 46, 0.2);
+}
+.panneau-itineraire.deplie { width: 390px; }
+.panneau-itineraire .fiche-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.panneau-itineraire h2 { margin: 0; font-size: 1.1rem; }
+
+.champs-trajet { position: relative; padding-right: 42px; margin-top: 8px; }
+.champ-adresse { position: relative; margin-bottom: 8px; }
+.champ-adresse label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--encre-douce); margin-bottom: 3px; }
+.champ-adresse input {
+  width: 100%; font: inherit; color: var(--encre); padding: 9px 11px; min-height: 42px;
+  border: 1px solid #b9c6c2; border-radius: 8px; background: #ffffff;
+}
+.champ-adresse input:focus-visible { outline: 3px solid #f2a900; outline-offset: 1px; }
+.champ-adresse .suggestions li { display: block; }
+.sugg-position { font-weight: 700; color: #1a73e8; }
+.sugg-detail { color: var(--encre-douce); font-size: 0.82rem; }
+.bouton-inverser {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; padding: 0;
+  border: 1px solid #b9c6c2; border-radius: 50%; background: #ffffff; color: var(--encre); cursor: pointer;
+}
+.bouton-inverser svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bouton-inverser:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+
+/* Trois modes, en boutons à bascule */
+.choix-mode { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 4px 0 10px; }
+.choix-mode label { position: relative; }
+.choix-mode input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.choix-mode span {
+  display: inline-block; padding: 7px 12px; border: 1px solid #b9c6c2; border-radius: 999px;
+  font-size: 0.85rem; font-weight: 700; cursor: pointer; background: #ffffff;
+}
+.choix-mode input:checked + span { background: var(--vert-fonce); border-color: var(--vert-fonce); color: #ffffff; }
+.choix-mode input:focus-visible + span { outline: 3px solid #f2a900; outline-offset: 2px; }
+
+.options-touristique { margin: 0 0 10px; font-size: 0.88rem; }
+.options-touristique summary { cursor: pointer; color: var(--vert-fonce); font-weight: 700; }
+.options-touristique fieldset { border: 0; padding: 0; margin: 8px 0 0; }
+.options-touristique legend { font-weight: 700; font-size: 0.82rem; color: var(--encre-douce); padding: 0; }
+.options-touristique label { display: block; padding: 2px 0; }
+
+.bouton-calculer {
+  width: 100%; min-height: 42px; border: 0; border-radius: 999px; background: var(--vert-fonce); color: #ffffff;
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.bouton-calculer:disabled { opacity: 0.7; cursor: progress; }
+.bouton-calculer:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+.erreur-itineraire { color: #a1260d; font-size: 0.88rem; margin: 8px 0 0; }
+
+/* Résultat : une ligne de résumé, le reste à la demande */
+.resultat-itineraire { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--trait); }
+.resume-itineraire { margin: 0; font-size: 1.02rem; }
+.note-itineraire { margin: 4px 0 0; font-size: 0.85rem; color: var(--encre-douce); }
+.actions-itineraire { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.partager { position: relative; }
+.partager summary {
+  list-style: none; display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; cursor: pointer;
+  border: 1px solid #b9c6c2; border-radius: 999px; font-size: 0.9rem; font-weight: 700;
+}
+.partager summary::-webkit-details-marker { display: none; }
+.partager summary:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+.menu-partager { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.menu-partager button, .bouton-secondaire {
+  font: inherit; font-size: 0.88rem; text-align: left; padding: 7px 12px; border: 1px solid var(--trait);
+  border-radius: 8px; background: #ffffff; color: var(--encre); cursor: pointer;
+}
+.menu-partager button:hover, .bouton-secondaire:hover { background: #eaf5f0; }
+.lien-modifier { display: none; }
+.detail-itineraire table { width: 100%; }
+.liste-etapes { list-style: none; margin: 0 0 8px; padding: 0; font-size: 0.88rem; }
+.liste-etapes li { padding: 4px 0; border-top: 1px solid var(--trait); }
+.liste-etapes .cat-lieu { display: block; margin-left: 22px; font-size: 0.8rem; color: var(--encre-douce); }
+.num-etape {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  background: #eb6834; color: #ffffff; font-size: 0.72rem;
+}
+
+/* Repères sur la carte : A (départ), B (arrivée), étapes numérotées */
+.repere-itineraire span {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #ffffff;
+  color: #ffffff; font-weight: 700; font-size: 0.85rem; box-shadow: 0 1px 4px rgba(31, 42, 46, 0.4);
+}
+.repere-depart span { background: var(--vert-fonce); }
+.repere-arrivee span { background: var(--encre); }
+.repere-etape span { background: #eb6834; }
+
+/* « Me localiser » : au-dessus des boutons de zoom */
+.controle-position button {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 4px;
+  background: #ffffff; color: var(--encre); cursor: pointer;
+}
+.controle-position button:hover { background: #f4f4f4; }
+.controle-position svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.controle-position button[aria-pressed="true"] { color: #1a73e8; }
+.controle-position button[aria-pressed="true"] circle:first-child { fill: #1a73e8; }
+.controle-position button:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+
+/* Message court (localisation refusée…) */
+.message-carte {
+  position: absolute; z-index: 1300; left: 50%; bottom: 90px; transform: translateX(-50%); max-width: min(420px, 90%);
+  margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--encre); color: #ffffff; font-size: 0.88rem;
+  box-shadow: 0 4px 14px rgba(31, 42, 46, 0.3);
+}
+
+@media (max-width: 700px) {
+  .recherche-flottante { width: calc(100% - 214px); }
+  .bouton-itineraire { width: 46px; padding: 0; justify-content: center; }
+  .bouton-itineraire span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  /* Panneau en bas de l'écran ; après le calcul, il se réduit au résumé */
+  .panneau-itineraire, .panneau-itineraire.deplie {
+    z-index: 1100; top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 60%;
+    border-radius: 14px 14px 0 0; padding: 12px 16px 16px;
+  }
+  .panneau-itineraire.deplie { max-height: 85%; }
+  .panneau-itineraire.a-resultat .form-itineraire { display: none; }
+  .panneau-itineraire.a-resultat .lien-modifier {
+    display: inline; border: 0; background: none; padding: 0; margin-left: 6px; font: inherit; font-size: 0.85rem;
+    color: var(--vert-fonce); text-decoration: underline; cursor: pointer;
+  }
+  .message-carte { bottom: auto; top: 64px; }
+}

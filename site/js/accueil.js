@@ -12,11 +12,33 @@
   var ZOOM_COMMUNES = 10;     // à partir de ce zoom, les communes sont cliquables
 
   var etat = { geo: null, seuils: [], couches: {}, selection: null, ville: null, calqueVille: null,
-               calqueCommunes: null, communesChargees: {} };
+               calqueCommunes: null, communesChargees: {}, itineraire: false };
 
   var carte = CVF.creerCarte("carte");
   carte.zoomControl.setPosition("bottomright");
   var calques = null, recherche = null;
+
+  /* Points d'accroche pour l'itinéraire (js/itineraire.js) */
+  CVF.page = {
+    carte: carte,
+    pret: null,                                    // promesse : données de base chargées
+    departements: function () { return etat.geo; },
+    // Mode itinéraire : départements estompés, fiche fermée, clics sur la carte ignorés
+    modeItineraire: function (actif) {
+      etat.itineraire = !!actif;
+      if (actif) {
+        if (etat.ville) choisirVille(null);
+        etat.selection = null;
+        $("fiche-courte").hidden = true;
+        if (recherche) recherche.afficher("");
+      }
+      if (etat.calqueDeps) recolorer();
+      document.body.classList.toggle("mode-itineraire", !!actif);
+      majAdresse();
+    },
+    majAdresse: function () { majAdresse(); },
+    adresseItineraire: null
+  };
 
   function proprietes() { return etat.geo.features.map(function (f) { return f.properties; }); }
   function dep(code) { return proprietes().find(function (p) { return p.code === code; }); }
@@ -31,7 +53,7 @@
 
   function style(feature) {
     var p = feature.properties;
-    if (etat.ville) return { fillOpacity: 0, color: "#55636a", weight: 0.6, opacity: 0.35 };
+    if (etat.ville || etat.itineraire) return { fillOpacity: 0, color: "#55636a", weight: 0.6, opacity: 0.35 };
     var choisi = p.code === etat.selection;
     return { fillColor: couleur(p.score), fillOpacity: opacite(), opacity: 1,
              color: choisi ? "#1f2a2e" : "#ffffff", weight: choisi ? 3 : 0.8 };
@@ -53,9 +75,9 @@
             (p.score != null ? "Score vélo : " + nombre(p.score, 1) + " / 20" : "<em>Score indisponible</em>");
         }, { sticky: true, className: "info-dep", direction: "top", offset: [0, -8] });
         couche.on({
-          mouseover: function () { if (!etat.ville && f.properties.code !== etat.selection) couche.setStyle({ weight: 2, color: "#1f2a2e" }); },
+          mouseover: function () { if (!etat.ville && !etat.itineraire && f.properties.code !== etat.selection) couche.setStyle({ weight: 2, color: "#1f2a2e" }); },
           mouseout: function () { couche.setStyle(style(f)); },
-          click: function () { choisirDepartement(f.properties.code); }
+          click: function () { if (!etat.itineraire) choisirDepartement(f.properties.code); }
         });
       }
     }).addTo(carte);
@@ -178,6 +200,9 @@
     var q = etat.ville ? "ville=" + etat.ville : etat.selection ? "dep=" + etat.selection : "";
     var actifs = calques ? calques.actifs() : [];
     if (actifs.length) q += (q ? "&" : "") + "calques=" + actifs.join(",");
+    // Itinéraire affiché : ses paramètres (départ, arrivée, mode) s'ajoutent à l'adresse
+    var it = CVF.page.adresseItineraire ? CVF.page.adresseItineraire() : "";
+    if (it) q += (q ? "&" : "") + it;
     history.replaceState(null, "", location.pathname + (q ? "?" + q : ""));
   }
 
@@ -249,7 +274,7 @@
             couche.on({
               mouseover: function () { couche.setStyle({ weight: 1.5, opacity: 0.8 }); },
               mouseout: function () { couche.setStyle({ weight: 0, opacity: 0 }); },
-              click: function (e) { L.DomEvent.stopPropagation(e); choisirVille(f.properties.code); }
+              click: function (e) { L.DomEvent.stopPropagation(e); if (!etat.itineraire) choisirVille(f.properties.code); }
             });
           }
         }).addTo(etat.calqueCommunes);
@@ -283,7 +308,7 @@
 
   // ---------------------------------------------------------------- démarrage
 
-  Promise.all([
+  CVF.page.pret = Promise.all([
     fetch("data/departements.geojson").then(function (r) { if (!r.ok) throw new Error("geo"); return r.json(); }),
     fetch("data/meta.json").then(function (r) { if (!r.ok) throw new Error("meta"); return r.json(); })
   ]).then(function (res) {
@@ -314,7 +339,8 @@
     (q.get("calques") || "").split(",").forEach(function (nom) {
       if (calques.noms.indexOf(nom) >= 0) calques.basculer(nom, true);
     });
-    if (ville && /^[0-9AB]{5}$/i.test(ville)) choisirVille(ville.toUpperCase());
+    if (q.get("de") && q.get("a")) { /* itinéraire partagé : ouvert par js/itineraire.js */ }
+    else if (ville && /^[0-9AB]{5}$/i.test(ville)) choisirVille(ville.toUpperCase());
     else if (depDemande && dep(depDemande.toUpperCase())) choisirDepartement(depDemande.toUpperCase(), true);
   }).catch(function (e) {
     if (window.console) console.error(e);

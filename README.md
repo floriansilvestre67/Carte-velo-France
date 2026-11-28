@@ -67,11 +67,12 @@ site/
   carte-detaillee.html    redirection des anciens liens vers la carte
   statistiques.html       la page Statistiques (accidents)
   methode.html            page « Sources et méthode »
-  css/style.css, css/intro.css, css/accueil.css, css/statistiques.css
+  css/style.css, css/intro.css, css/accueil.css, css/itineraire.css, css/statistiques.css
   js/commun.js            formats, fond de carte, calques et leurs bascules
   js/fiches.js            fiches détaillées (« Plus de détails ») d'un département ou d'une ville
   js/intro.js             page d'accueil : choix de la ville et des éléments à afficher
   js/accueil.js           la carte : recherche, fiche courte, communes cliquables
+  js/itineraire.js        itinéraire à vélo (BRouter, adresses) et « Me localiser »
   js/ville.js             recherche de ville (commune aux deux pages)
   js/statistiques.js      graphiques (Chart.js) et filtres
   js/methode.js
@@ -98,6 +99,7 @@ site/
 | Lieux à visiter | [DATAtourisme](https://www.data.gouv.fr/datasets/5b598be088ee387c0c353714), [Monuments historiques (Mérimée)](https://www.data.gouv.fr/datasets/immeubles-proteges-au-titre-des-monuments-historiques-2), [Musées de France (Muséofile)](https://www.data.gouv.fr/datasets/musees-de-france-base-museofile) | Licence Ouverte |
 | Stationnement (emplacements) | [Stationnements cyclables issus d'OpenStreetMap](https://www.data.gouv.fr/datasets/stationnements-cyclables-issus-dopenstreetmap) | ODbL |
 | Fonds de carte | OpenStreetMap, CyclOSM, © contributeurs OpenStreetMap | ODbL |
+| Itinéraires (appelés depuis le navigateur) | [BRouter](https://brouter.de) sur les données OpenStreetMap ; recherche d'adresses : [Géoplateforme IGN / Base Adresse Nationale](https://adresse.data.gouv.fr) | ODbL ; Licence Ouverte |
 
 La méthode de calcul (comptage des côtés, rangs centiles, score) est détaillée sur la page « Sources et méthode » du site.
 
