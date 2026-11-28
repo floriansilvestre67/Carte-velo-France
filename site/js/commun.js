@@ -124,9 +124,37 @@
 
     carte.createPane("calqueCyclOSM");
     carte.getPane("calqueCyclOSM").style.zIndex = 450;
+    // Pistes CyclOSM : le serveur (bénévole) freine quand on lui demande trop d'images d'un coup.
+    // On ne charge donc les images qu'une fois le déplacement terminé (pas pendant l'animation de zoom),
+    // on garde peu d'images hors écran, et on réessaie une fois une image qui n'arrive pas.
+    var cyclosmLent = false;
     couches.cyclosm = L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm-lite/{z}/{x}/{y}.png", {
       subdomains: "abc", maxZoom: 18, pane: "calqueCyclOSM",
+      updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1,
       attribution: 'Pistes : <a href="https://www.cyclosm.org">CyclOSM</a>'
+    });
+    function tuileRatee(img, coords) {
+      if (!img._reessai) {                        // un seul nouvel essai
+        img._reessai = true;
+        img.src = couches.cyclosm.getTileUrl(coords) + "?essai=2";
+        setTimeout(function () {                  // toujours rien après le nouvel essai : on prévient
+          if (img.isConnected && !(img.complete && img.naturalWidth) && !cyclosmLent) { cyclosmLent = true; majLegendes(); }
+        }, 10000);
+        return;
+      }
+      if (!cyclosmLent) { cyclosmLent = true; majLegendes(); }
+    }
+    couches.cyclosm.on("tileloadstart", function (e) {
+      // Une image qui n'arrive pas en 10 s (serveur bloqué) est redemandée une fois
+      setTimeout(function () {
+        if (e.tile.isConnected && !(e.tile.complete && e.tile.naturalWidth) && !e.tile._reessai) tuileRatee(e.tile, e.coords);
+      }, 10000);
+    });
+    couches.cyclosm.on("tileerror", function (e) {
+      setTimeout(function () { tuileRatee(e.tile, e.coords); }, e.tile._reessai ? 0 : 4000);
+    });
+    couches.cyclosm.on("tileload", function () {
+      if (cyclosmLent) { cyclosmLent = false; majLegendes(); }
     });
 
     function groupe(classeCss, rayon, sansRegroupementA, attribution) {
@@ -307,6 +335,10 @@
           "<span>" + trait("") + "Piste cyclable</span>" +
           "<span>" + trait("5 3") + "Bande cyclable</span>" +
           "<span>" + trait("3 6") + "Voie partagée</span></p>";
+        if (cyclosmLent) {
+          html += '<p class="legende-calque note-pistes" role="status">Le serveur CyclOSM répond mal en ce moment : ' +
+            "certaines pistes peuvent ne pas s'afficher. Réessayez dans quelques minutes.</p>";
+        }
       }
       if (actifs.stationnement) {
         html += '<p class="legende-calque legende-stat"><i class="pt-secu" aria-hidden="true"></i>Stationnement sécurisé (accroche cadre)' +
