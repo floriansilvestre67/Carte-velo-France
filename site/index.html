@@ -42,11 +42,11 @@
       <p class="descriptif">Trouvez les meilleurs itinéraires et les services vélos près de chez vous et partout en France.</p>
       <!-- Choix avant d'ouvrir la carte : une ville ou un département, et ce qu'on veut y voir.
            Sans JavaScript, le formulaire ouvre simplement la carte. -->
-      <form class="choix-carte" id="choix-carte" action="carte.html" method="get" aria-labelledby="guide-choix">
+      <form class="choix-carte" id="choix-carte" novalidate action="carte.html" method="get" aria-labelledby="guide-choix">
         <p class="guide-choix" id="guide-choix">Choisissez votre ville et sélectionnez les paramètres qui vous intéressent</p>
         <div class="champ-ville">
           <label class="visuellement-cache" for="recherche-ville">Ville ou département</label>
-          <input type="search" id="recherche-ville" placeholder="Ville ou département" spellcheck="false" autocomplete="off">
+          <input type="search" id="recherche-ville" placeholder="Ville ou département" spellcheck="false" autocomplete="off" required aria-required="true" aria-describedby="aide-choix">
           <ul id="suggestions-ville" class="suggestions" hidden></ul>
           <p class="aide-choix" id="aide-choix" hidden></p>
         </div>

@@ -239,6 +239,9 @@ input[type="search"] {
   background: rgba(98, 80, 214, 0.9); color: #fff; border: 2px solid #fff; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.78rem;
 }
+.legende-pistes { display: flex !important; flex-direction: column; gap: 3px; }
+.legende-pistes span { display: inline-flex; align-items: center; gap: 6px; }
+.legende-pistes svg { flex: none; }
 .legende-poi { display: flex !important; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
 .legende-poi span, .liste-lieux i { display: inline-flex; align-items: center; gap: 4px; }
 .legende-poi i, .liste-lieux i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }

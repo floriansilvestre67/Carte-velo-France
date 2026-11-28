@@ -32,8 +32,11 @@
 
   $("choix-carte").addEventListener("submit", function (e) {
     e.preventDefault();
-    if (champ.value.trim() && !choix) {
-      aide.textContent = "Choisissez une ville ou un département dans la liste proposée.";
+    // Une ville (ou un département) est obligatoire, choisie dans la liste proposée
+    if (!choix) {
+      aide.textContent = champ.value.trim()
+        ? "Choisissez une ville ou un département dans la liste proposée."
+        : "Indiquez d'abord une ville.";
       aide.hidden = false;
       champ.focus();
       return;
