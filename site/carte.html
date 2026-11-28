@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/accueil.css">
+  <link rel="stylesheet" href="css/itineraire.css">
 </head>
 <body class="page-accueil">
   <a class="lien-evitement" href="#recherche-ville">Aller à la recherche</a>
@@ -33,7 +34,7 @@
     <div class="recherche-flottante champ-ville">
       <label class="visuellement-cache" for="recherche-ville">Rechercher une ville ou un département</label>
       <svg class="loupe" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg>
-      <input type="search" id="recherche-ville" placeholder="Rechercher une ville ou un département" spellcheck="false" autocomplete="off">
+      <input type="search" id="recherche-ville" placeholder="Ville ou département" spellcheck="false" autocomplete="off">
       <ul id="suggestions-ville" class="suggestions" hidden></ul>
     </div>
 
@@ -54,5 +55,6 @@
   <script src="js/commun.js"></script>
   <script src="js/fiches.js"></script>
   <script src="js/accueil.js"></script>
+  <script src="js/itineraire.js"></script>
 </body>
 </html>
