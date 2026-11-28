@@ -409,7 +409,48 @@
     };
   }
 
+  // ---------------------------------------------------------------- panneaux du bas (téléphone)
+
+  /* Poignée en haut d'un panneau (fiche, itinéraire) : sur téléphone, un appui ou un glissement
+     vers le bas réduit le panneau à son titre pour dégager la carte ; vers le haut, il se rouvre.
+     La poignée est ajoutée en tête du panneau ; elle est masquée sur ordinateur (CSS). */
+  function poignee(panneau) {
+    var reduire = function (oui) {
+      var b = panneau.querySelector(":scope > .poignee");
+      panneau.classList.toggle("reduit", oui);
+      b.setAttribute("aria-expanded", oui ? "false" : "true");
+      b.setAttribute("aria-label", oui ? "Agrandir le panneau" : "Réduire le panneau pour voir la carte");
+      if (!oui) panneau.scrollTop = 0;
+    };
+    if (!panneau.querySelector(":scope > .poignee")) {     // le contenu d'une fiche est réécrit à chaque ouverture
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "poignee";
+      b.addEventListener("click", function () { reduire(!panneau.classList.contains("reduit")); });
+      panneau.insertBefore(b, panneau.firstChild);
+    }
+    reduire(false);
+    if (panneau._poignee) return;                         // gestes branchés une seule fois par panneau
+    panneau._poignee = true;
+    // Panneau réduit : un appui sur le titre le rouvre
+    panneau.addEventListener("click", function (e) {
+      if (panneau.classList.contains("reduit") && e.target.closest(".fiche-tete") && !e.target.closest("button")) reduire(false);
+    });
+    // Glissement du doigt sur la poignée ou le titre
+    var y0 = null;
+    panneau.addEventListener("touchstart", function (e) {
+      y0 = e.target.closest(".poignee, .fiche-tete") ? e.touches[0].clientY : null;
+    }, { passive: true });
+    panneau.addEventListener("touchend", function (e) {
+      if (y0 == null) return;
+      var dy = e.changedTouches[0].clientY - y0;
+      y0 = null;
+      if (dy > 40) reduire(true);
+      else if (dy < -40) reduire(false);
+    }, { passive: true });
+  }
+
   window.CVF = {
+    poignee: poignee,
     COULEURS: COULEURS, COULEUR_INDISPO: COULEUR_INDISPO,
     echapper: echapper, ordinal: ordinal, nombre: nombre, dateFr: dateFr,
     seuilsQuantiles: seuilsQuantiles, classe: classe, couleur: couleur,

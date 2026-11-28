@@ -152,6 +152,7 @@
       '<span>Plus de détails</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>' +
       '<div class="fiche detail-fiche" id="detail-fiche" hidden></div>';
     el.hidden = false;
+    CVF.poignee(el);                                   // téléphone : réduire la fiche pour voir la carte
     $("fermer-fiche-courte").addEventListener("click", fermer);
     var bouton = $("bouton-details"), cible = $("detail-fiche"), dessine = false;
     var deplier = function (ouvert) {

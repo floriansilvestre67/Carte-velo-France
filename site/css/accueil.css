@@ -86,3 +86,20 @@
 
 /* Une pop-up ouverte (lieu, station…) n'est pas recouverte par les infobulles de survol */
 .popup-ouverte .leaflet-tooltip { display: none; }
+
+/* Poignée des panneaux du bas (téléphone) : réduire la fiche ou l'itinéraire pour voir la carte */
+.poignee { display: none; }
+@media (max-width: 700px) {
+  .poignee {
+    display: block; width: calc(100% + 32px); height: 24px; margin: -12px -16px 2px; padding: 0;
+    border: 0; background: none; cursor: pointer; touch-action: none;
+  }
+  .poignee::before {
+    content: ""; display: block; width: 42px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: #b9c6c2;
+  }
+  .poignee:focus-visible { outline: 3px solid #f2a900; outline-offset: -3px; }
+  .fiche-courte.reduit, .panneau-itineraire.reduit { max-height: none !important; overflow: hidden !important; padding-bottom: 12px; }
+  .fiche-courte.reduit > :not(.poignee):not(.fiche-tete),
+  .panneau-itineraire.reduit > :not(.poignee):not(.fiche-tete) { display: none !important; }
+  .fiche-courte.reduit .fiche-tete, .panneau-itineraire.reduit .fiche-tete { cursor: pointer; }
+}
