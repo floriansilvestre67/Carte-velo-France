@@ -19,6 +19,7 @@
 .mode-itineraire .recherche-flottante > .loupe,
 .mode-itineraire #suggestions-ville { visibility: hidden; }
 .mode-itineraire .fiche-courte { display: none !important; }
+.mode-itineraire .leaflet-tooltip.info-dep { display: none; }
 
 /* Panneau : à la place de la fiche courte */
 .panneau-itineraire {
