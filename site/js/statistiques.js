@@ -256,7 +256,8 @@
       [hosp, lib(hosp, "blessé hospitalisé", "blessés hospitalisés")],
       [legers, lib(legers, "blessé léger", "blessés légers")]
     ];
-    if (n > 1) items.push([acc / n, "accidents par an en moyenne", fmt1]);
+    // Arrondi à l'unité (« 5 523 », pas « 5 523,0 ») ; une décimale seulement pour les petites valeurs (« 0,4 »)
+    if (n > 1) items.push([acc / n, "accidents par an en moyenne", acc / n >= 10 ? fmt0 : fmt1]);
     $("chiffres").innerHTML = items.map(function (it) {
       return '<div class="chiffre"><span class="valeur">' + (it[2] || fmt0).format(it[0]) +
         '</span><span class="libelle">' + it[1] + "</span></div>";

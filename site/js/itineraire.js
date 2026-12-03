@@ -177,9 +177,11 @@
       boutonPosition.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.2"/>' +
         '<circle cx="10" cy="10" r="6.5"/><path d="M10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5"/></svg>';
       L.DomEvent.disableClickPropagation(div);
-      // Premier clic : la carte se centre sur vous et suit votre position ; second clic : arrêt du suivi
+      // Chaque appui ramène la carte sur votre position (le suivi démarre au premier appui)
       L.DomEvent.on(boutonPosition, "click", function () {
-        if (position.suivi != null) arreterSuivi(); else demarrerSuivi();
+        if (position.suivi == null) { demarrerSuivi(); return; }
+        if (position.derniere) carte.setView([position.derniere.lat, position.derniere.lon], Math.max(carte.getZoom(), 15));
+        else position.recentrer = true;                      // position pas encore connue : recentrage à son arrivée
       });
       return div;
     }
@@ -188,73 +190,9 @@
 
   // ---------------------------------------------------------------- recherche d'adresse (BAN)
 
-  /* Champ d'adresse avec suggestions. surChoix({ lat, lon, nom } | { maPosition: true }) */
   function champAdresse(champ, liste, avecMaPosition, surChoix) {
-    var resultats = [], actif = -1, minuterie = null, requete = 0;
-    function fermer() { liste.hidden = true; liste.innerHTML = ""; champ.setAttribute("aria-expanded", "false"); actif = -1; }
-    function afficher() {
-      liste.innerHTML = resultats.map(function (r, i) {
-        return '<li role="option" id="' + liste.id + "-" + i + '" aria-selected="' + (i === actif) + '" data-i="' + i + '">' +
-          (r.maPosition ? '<span class="sugg-position">Ma position</span>'
-            : echapper(r.nom) + (r.detail ? ' <span class="sugg-detail">' + echapper(r.detail) + "</span>" : "")) + "</li>";
-      }).join("");
-      liste.hidden = !resultats.length;
-      champ.setAttribute("aria-expanded", resultats.length ? "true" : "false");
-      if (actif >= 0) champ.setAttribute("aria-activedescendant", liste.id + "-" + actif);
-      else champ.removeAttribute("aria-activedescendant");
-    }
-    function choisir(i) {
-      var r = resultats[i];
-      if (!r) return;
-      champ.value = r.maPosition ? "Ma position" : r.nom;
-      fermer();
-      surChoix(r);
-    }
-    function chercher() {
-      var texte = champ.value.trim();
-      var base = avecMaPosition ? [{ maPosition: true }] : [];
-      if (texte.length < 3 || /^ma position$/i.test(texte)) {
-        resultats = !texte || /^ma pos/i.test(texte) ? base : []; actif = -1; afficher(); return;
-      }
-      var n = ++requete;
-      fetch(URL_ADRESSES + "?limit=5&autocomplete=1&q=" + encodeURIComponent(texte)).then(function (r) {
-        if (!r.ok) throw new Error(r.status);
-        return r.json();
-      }).then(function (j) {
-        if (n !== requete) return;
-        resultats = (/^ma pos/i.test(texte) && avecMaPosition ? base : []).concat((j.features || []).map(function (f) {
-          var p = f.properties;
-          return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
-                   nom: p.label, detail: p.type === "municipality" ? (p.context || "") : "" };
-        }));
-        actif = -1; afficher();
-      }).catch(function () {
-        if (n !== requete) return;
-        resultats = []; afficher();
-        annoncer("La recherche d'adresses ne répond pas pour le moment.");
-      });
-    }
-    champ.setAttribute("role", "combobox");
-    champ.setAttribute("aria-autocomplete", "list");
-    champ.setAttribute("aria-controls", liste.id);
-    champ.setAttribute("aria-expanded", "false");
-    champ.addEventListener("input", function () {
-      champ.dataset.choisi = "";
-      surChoix(null);
-      clearTimeout(minuterie);
-      minuterie = setTimeout(chercher, 250);
-    });
-    champ.addEventListener("focus", function () { if (!champ.value) chercher(); });
-    champ.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowDown" && resultats.length) { actif = (actif + 1) % resultats.length; afficher(); e.preventDefault(); }
-      else if (e.key === "ArrowUp" && resultats.length) { actif = (actif - 1 + resultats.length) % resultats.length; afficher(); e.preventDefault(); }
-      else if (e.key === "Enter" && !liste.hidden) { choisir(actif >= 0 ? actif : 0); e.preventDefault(); }
-      else if (e.key === "Escape") fermer();
-    });
-    champ.addEventListener("blur", function () { setTimeout(fermer, 150); });
-    liste.addEventListener("mousedown", function (e) {
-      var li = e.target.closest("li[data-i]");
-      if (li) { e.preventDefault(); choisir(Number(li.getAttribute("data-i"))); }
+    CVF.champAdresse(champ, liste, avecMaPosition, surChoix, function () {
+      annoncer("La recherche d'adresses ne répond pas pour le moment.");
     });
   }
 
@@ -400,7 +338,8 @@
     bouton.type = "button"; bouton.id = "bouton-itineraire"; bouton.className = "bouton-itineraire";
     bouton.setAttribute("aria-expanded", "false"); bouton.setAttribute("aria-controls", "panneau-itineraire");
     bouton.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="15" r="2"/><circle cx="15" cy="5" r="2"/>' +
-      '<path d="M7 15h5.5a2.5 2.5 0 0 0 0-5h-5a2.5 2.5 0 0 1 0-5H13"/></svg><span>Itinéraire</span>';
+      '<path d="M7 15h5.5a2.5 2.5 0 0 0 0-5h-5a2.5 2.5 0 0 1 0-5H13"/></svg><span class="texte-long">Itinéraire</span>' +
+      '<span class="texte-court" aria-hidden="true">Trajet</span>';
     document.querySelector(".recherche-flottante").appendChild(bouton);
 
     var p = document.createElement("section");
@@ -517,9 +456,13 @@
     var bornes = L.latLngBounds(trajet.ligne);
     var panneau = $("panneau-itineraire").getBoundingClientRect(), zone = $("carte").getBoundingClientRect();
     var telephone = window.matchMedia("(max-width: 700px)").matches;
-    carte.fitBounds(bornes, telephone
+    var o = telephone
       ? { paddingTopLeft: [30, 70], paddingBottomRight: [30, Math.max(30, zone.bottom - panneau.top + 20)] }
-      : { paddingTopLeft: [Math.max(30, panneau.right - zone.left + 20), 30], paddingBottomRight: [60, 30] });
+      : { paddingTopLeft: [Math.max(30, panneau.right - zone.left + 20), 30], paddingBottomRight: [60, 30] };
+    // Juste après l'ouverture de la page (trajet venu de l'accueil ou d'un lien), la carte peut être en train
+    // de zoomer sur la France : la fin de cette animation écraserait notre cadrage, on l'attend donc.
+    if (carte._animatingZoom) carte.once("zoomend", function () { carte.fitBounds(bornes, o); });
+    else carte.fitBounds(bornes, o);
   }
 
   function calculer(etapesImposees) {
@@ -604,6 +547,7 @@
           (plus > 50 ? " · détour de +" + km(plus) + (plusT > 30 ? ", +" + duree(plusT) : "") : "") + "</p>";
       }
     }
+    html += blocEtapes(r);
     html += '<div class="actions-itineraire">' +
       '<button type="button" class="bouton-details" id="it-details" aria-expanded="' + etat.detailOuvert + '" aria-controls="it-detail">' +
         "<span>" + (etat.detailOuvert ? "Moins de détails" : "Plus de détails") + '</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>' +
@@ -633,30 +577,51 @@
       $("panneau-itineraire").classList.toggle("deplie", etat.detailOuvert);
     });
     $("panneau-itineraire").classList.toggle("deplie", etat.detailOuvert);
+    var boutonEtapes = $("it-calculer-etapes");
+    if (boutonEtapes) {
+      boutonEtapes.addEventListener("click", function () { etat.etapesManuelles = etapesCochees(); calculer(etat.etapesManuelles); });
+      $("it-resultat").querySelectorAll(".liste-etapes input").forEach(function (c) {
+        c.addEventListener("change", function () { etat.etapesManuelles = etapesCochees(); boutonEtapes.classList.add("a-refaire"); });
+      });
+    }
     $("it-copier").addEventListener("click", copierLien);
     $("it-gpx").addEventListener("click", telechargerGPX);
+  }
+
+  /* Mode touristique : les lieux proposés sont visibles tout de suite, avec des cases à cocher.
+     On coche ou décoche, puis on appuie sur « Calculer » (ici ou dans le formulaire). */
+  function blocEtapes(r) {
+    if (etat.mode !== "touristique" || !etat.candidats.length) { etat.proposes = []; return ""; }
+    var proposes = r.etapes.slice();
+    etat.candidats.slice().sort(function (x, y) { return x.priorite - y.priorite || x.ecart - y.ecart; }).forEach(function (l) {
+      if (proposes.length < ETAPES_MAX + 3 && proposes.indexOf(l) < 0 &&
+          !proposes.some(function (q) { return q.nom === l.nom && q.lat === l.lat; })) proposes.push(l);
+    });
+    etat.proposes = proposes;
+    return '<fieldset class="choix-etapes"><legend>Vos étapes</legend>' +
+      '<p class="aide-etapes">Cochez les lieux que vous voulez visiter, puis appuyez sur <strong>Calculer</strong>.</p>' +
+      '<ul class="liste-etapes">' + proposes.map(function (l, i) {
+        var garde = r.etapes.indexOf(l) >= 0;
+        return '<li><label><input type="checkbox" data-i="' + i + '"' + (garde ? " checked" : "") + "> <span>" +
+          (garde ? '<b class="num-etape">' + (r.etapes.indexOf(l) + 1) + "</b> " : "") + echapper(l.nom) +
+          '</span> <span class="cat-lieu">' + echapper(l.categorie) + (l.statut ? ", " + echapper(l.statut) : "") +
+          " · à " + nombre(Math.round(l.ecart / 10) * 10) + " m du trajet</span></label></li>";
+      }).join("") + "</ul>" +
+      '<button type="button" class="bouton-calculer" id="it-calculer-etapes">Calculer</button></fieldset>';
+  }
+
+  function etapesCochees() {
+    var gardes = [];
+    document.querySelectorAll("#it-resultat .liste-etapes input:checked").forEach(function (c) {
+      gardes.push(etat.proposes[Number(c.getAttribute("data-i"))]);
+    });
+    return gardes.sort(function (x, y) { return x.le_long - y.le_long; });
   }
 
   var LIBELLES_TYPES = { piste: "Pistes et voies vertes", bande: "Bandes cyclables", partagee: "Voies partagées (bus, vélorues, double-sens)", aucun: "Sans aménagement" };
 
   function dessinerDetail(r) {
     var t = r.trajet, html = "";
-    if (r.etapes.length || (etat.mode === "touristique" && etat.candidats.length)) {
-      // Étapes : cases à cocher pour garder ou retirer, puis nouveau calcul
-      var proposes = r.etapes.slice();
-      etat.candidats.slice().sort(function (x, y) { return x.priorite - y.priorite || x.ecart - y.ecart; }).forEach(function (l) {
-        if (proposes.length < ETAPES_MAX + 3 && proposes.indexOf(l) < 0 &&
-            !proposes.some(function (q) { return q.nom === l.nom && q.lat === l.lat; })) proposes.push(l);
-      });
-      html += '<h3 class="titre-section-ville">Étapes</h3><ul class="liste-etapes">' + proposes.map(function (l, i) {
-        var garde = r.etapes.indexOf(l) >= 0;
-        return '<li><label><input type="checkbox" data-i="' + i + '"' + (garde ? " checked" : "") + "> <span>" +
-          (garde ? '<b class="num-etape">' + (r.etapes.indexOf(l) + 1) + "</b> " : "") + echapper(l.nom) +
-          '</span> <span class="cat-lieu">' + echapper(l.categorie) + (l.statut ? ", " + echapper(l.statut) : "") +
-          " · à " + nombre(Math.round(l.ecart / 10) * 10) + " m du trajet direct</span></label></li>";
-      }).join("") + '</ul><button type="button" class="bouton-secondaire" id="it-recalculer">Recalculer avec ces étapes</button>';
-      etat.proposes = proposes;
-    }
     if (t.parType) {
       html += '<h3 class="titre-section-ville">Aménagements empruntés</h3><table class="donnees-ville"><tbody>' +
         ["piste", "bande", "partagee", "aucun"].map(function (k) {
@@ -669,13 +634,6 @@
     html += '<p class="note-ville">Itinéraire calculé par <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a> ' +
       "(données © les contributeurs d'OpenStreetMap). La durée est une estimation ; vérifiez toujours la signalisation sur place.</p>";
     $("it-detail").innerHTML = html;
-    var rec = $("it-recalculer");
-    if (rec) rec.addEventListener("click", function () {
-      var gardes = [];
-      $("it-detail").querySelectorAll(".liste-etapes input:checked").forEach(function (c) { gardes.push(etat.proposes[Number(c.getAttribute("data-i"))]); });
-      gardes.sort(function (x, y) { return x.le_long - y.le_long; });
-      calculer(gardes);
-    });
     if (etat.autourTexte) $("it-autour").innerHTML = etat.autourTexte;
   }
 
@@ -785,7 +743,7 @@
     var d = etat.depart, vd = $("it-depart").value;
     etat.depart = etat.arrivee; $("it-depart").value = $("it-arrivee").value;
     etat.arrivee = d; $("it-arrivee").value = vd;
-    etat.direct = null;
+    etat.direct = null; etat.etapesManuelles = null;
   });
   document.querySelectorAll('input[name="it-mode"]').forEach(function (r) {
     r.addEventListener("change", function () { etat.mode = r.value; $("it-options").hidden = r.value !== "touristique"; });
@@ -799,7 +757,15 @@
         .map(function (x) { return x.value; });
     });
   });
-  $("form-itineraire").addEventListener("submit", function (e) { e.preventDefault(); calculer(); });
+  $("form-itineraire").addEventListener("submit", function (e) {
+    e.preventDefault();
+    calculer(etat.mode === "touristique" && etat.etapesManuelles ? etat.etapesManuelles : undefined);
+  });
+  // Nouveau départ, arrivée, type de trajet ou réglage : les étapes seront choisies à nouveau
+  ["it-depart", "it-arrivee"].forEach(function (id) { $(id).addEventListener("input", function () { etat.etapesManuelles = null; }); });
+  document.querySelectorAll('input[name="it-mode"], input[name="it-detour"], input[name="it-type"]').forEach(function (x) {
+    x.addEventListener("change", function () { etat.etapesManuelles = null; });
+  });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !$("panneau-itineraire").hidden && !e.target.closest(".champ-adresse")) fermer();
   });

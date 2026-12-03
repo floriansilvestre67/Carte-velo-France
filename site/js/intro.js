@@ -57,8 +57,67 @@
   // Texte modifié après un choix : le choix ne vaut plus
   champ.addEventListener("input", function () { choix = null; aide.hidden = true; boutonPosition.classList.remove("actif"); });
 
+  // ---------------------------------------------------------------- trajet à vélo
+
+  var trajet = { depart: null, arrivee: null };
+  var usage = function () { return document.querySelector('input[name="usage"]:checked').value; };
+  document.querySelectorAll('input[name="usage"]').forEach(function (r) {
+    r.addEventListener("change", function () {
+      var t = usage() === "trajet";
+      $("bloc-explorer").hidden = t;
+      $("bloc-trajet").hidden = !t;
+      $("guide-choix").textContent = t
+        ? "Indiquez votre départ et votre arrivée, choisissez le type de trajet"
+        : "Choisissez votre ville, une adresse ou votre position, et sélectionnez les paramètres qui vous intéressent";
+      $("texte-bouton").textContent = t ? "Voir le trajet" : "Voir la carte";
+      aide.hidden = true; $("aide-trajet").hidden = true;
+    });
+  });
+  if (window.CVF && CVF.champAdresse) {
+    var erreurAdresses = function () { aideTrajet("La recherche d'adresses ne répond pas pour le moment."); };
+    CVF.champAdresse($("trajet-depart"), $("trajet-depart-liste"), true, function (v) { trajet.depart = v; }, erreurAdresses);
+    CVF.champAdresse($("trajet-arrivee"), $("trajet-arrivee-liste"), true, function (v) { trajet.arrivee = v; }, erreurAdresses);
+  }
+  function aideTrajet(t) { $("aide-trajet").textContent = t; $("aide-trajet").hidden = !t; }
+
+  /* « Ma position » comme départ ou arrivée : demandée seulement à l'envoi du formulaire */
+  function enPoint(v) {
+    if (!v.maPosition) return Promise.resolve(v);
+    return new Promise(function (ok, ko) {
+      if (!navigator.geolocation) { ko(new Error("Votre navigateur ne permet pas la localisation.")); return; }
+      navigator.geolocation.getCurrentPosition(function (p) {
+        ok({ lat: p.coords.latitude, lon: p.coords.longitude, nom: "Ma position" });
+      }, function (e) {
+        ko(new Error(e && e.code === 1 ? "Localisation refusée : autorisez-la, ou tapez une adresse." : "Position introuvable : tapez plutôt une adresse."));
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    });
+  }
+
+  function envoyerTrajet() {
+    if (!trajet.depart || !trajet.arrivee) {
+      aideTrajet(!trajet.depart && !trajet.arrivee ? "Indiquez un départ et une arrivée, choisis dans la liste proposée."
+        : !trajet.depart ? "Choisissez un départ dans la liste proposée." : "Choisissez une arrivée dans la liste proposée.");
+      (trajet.depart ? $("trajet-arrivee") : $("trajet-depart")).focus();
+      return;
+    }
+    aideTrajet("");
+    var cinq = function (x) { return Math.round(x * 1e5) / 1e5; };
+    Promise.all([enPoint(trajet.depart), enPoint(trajet.arrivee)]).then(function (pts) {
+      var q = new URLSearchParams();
+      q.set("de", cinq(pts[0].lat) + "," + cinq(pts[0].lon));
+      q.set("a", cinq(pts[1].lat) + "," + cinq(pts[1].lon));
+      q.set("mode", document.querySelector('input[name="type-trajet"]:checked').value);
+      if (pts[0].nom) q.set("dn", pts[0].nom);
+      if (pts[1].nom) q.set("an", pts[1].nom);
+      var calques = Array.prototype.map.call(document.querySelectorAll('input[name="calque"]:checked'), function (c) { return c.value; });
+      if (calques.length) q.set("calques", calques.join(","));
+      location.href = "carte.html?" + q.toString().replace(/%2C/g, ",");
+    }).catch(function (e) { aideTrajet(e.message); });
+  }
+
   $("choix-carte").addEventListener("submit", function (e) {
     e.preventDefault();
+    if (usage() === "trajet") { envoyerTrajet(); return; }
     // Une ville (ou un département) est obligatoire, choisie dans la liste proposée
     if (!choix) {
       aide.textContent = champ.value.trim()

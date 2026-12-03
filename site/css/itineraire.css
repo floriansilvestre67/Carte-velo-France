@@ -2,7 +2,7 @@
    Au repos, seuls deux boutons s'ajoutent à la carte ; le reste n'apparaît qu'à la demande. */
 
 /* Bouton « Itinéraire », à droite de la recherche */
-.recherche-flottante { width: min(340px, calc(100% - 330px)); }
+.recherche-flottante { width: min(340px, calc(100% - 250px)); }
 .bouton-itineraire {
   position: absolute; top: 0; left: calc(100% + 8px); display: inline-flex; align-items: center; gap: 7px;
   min-height: 46px; padding: 0 16px 0 13px; border: 1px solid #b9c6c2; border-radius: 999px; background: #ffffff;
@@ -13,6 +13,7 @@
 .bouton-itineraire:hover { border-color: var(--vert-fonce); }
 .bouton-itineraire[aria-expanded="true"] { background: var(--vert-fonce); border-color: var(--vert-fonce); color: #ffffff; }
 .bouton-itineraire:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+.bouton-itineraire .texte-court { display: none; }
 
 /* Mode itinéraire : la recherche de ville et la fiche s'effacent */
 .mode-itineraire .recherche-flottante > input,
@@ -101,6 +102,14 @@
 .menu-partager a { display: block; text-decoration: none; }
 .lien-modifier { display: none; }
 .detail-itineraire table { width: 100%; }
+.choix-etapes {
+  margin: 12px 0 4px; padding: 10px 12px 12px; border: 2px solid #eb6834; border-radius: 10px; background: #fff7f2;
+}
+.choix-etapes legend { padding: 0 6px; font-weight: 700; color: #b4461a; }
+.aide-etapes { margin: 0 0 6px; font-size: 0.85rem; }
+.choix-etapes .liste-etapes input { width: 18px; height: 18px; vertical-align: -3px; accent-color: #eb6834; }
+.choix-etapes .bouton-calculer { margin-top: 4px; }
+.choix-etapes .bouton-calculer.a-refaire { box-shadow: 0 0 0 3px #f6b89a; }
 .liste-etapes { list-style: none; margin: 0 0 8px; padding: 0; font-size: 0.88rem; }
 .liste-etapes li { padding: 4px 0; border-top: 1px solid var(--trait); }
 .liste-etapes .cat-lieu { display: block; margin-left: 22px; font-size: 0.8rem; color: var(--encre-douce); }
@@ -137,9 +146,10 @@
 }
 
 @media (max-width: 700px) {
-  .recherche-flottante { width: calc(100% - 214px); }
-  .bouton-itineraire { width: 46px; padding: 0; justify-content: center; }
-  .bouton-itineraire span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .recherche-flottante { width: calc(100% - 176px); }
+  .bouton-itineraire { padding: 0 12px 0 10px; gap: 5px; font-size: 0.85rem; }
+  .bouton-itineraire .texte-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .bouton-itineraire .texte-court { display: inline; }
   /* Panneau en bas de l'écran ; après le calcul, il se réduit au résumé */
   .panneau-itineraire, .panneau-itineraire.deplie {
     z-index: 1100; top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 60%;
