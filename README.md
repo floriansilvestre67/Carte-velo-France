@@ -67,6 +67,7 @@ site/
   carte-detaillee.html    redirection des anciens liens vers la carte
   statistiques.html       la page Statistiques (accidents)
   methode.html            page « Sources et méthode »
+  mentions-legales.html   mentions légales et confidentialité
   css/style.css, css/intro.css, css/accueil.css, css/itineraire.css, css/statistiques.css
   js/commun.js            formats, fond de carte, calques et leurs bascules
   js/fiches.js            fiches détaillées (« Plus de détails ») d'un département ou d'une ville
@@ -100,6 +101,8 @@ site/
 | Stationnement (emplacements) | [Stationnements cyclables issus d'OpenStreetMap](https://www.data.gouv.fr/datasets/stationnements-cyclables-issus-dopenstreetmap) | ODbL |
 | Fonds de carte | OpenStreetMap, CyclOSM, © contributeurs OpenStreetMap | ODbL |
 | Itinéraires (appelés depuis le navigateur) | [BRouter](https://brouter.de) sur les données OpenStreetMap ; recherche d'adresses : [Géoplateforme IGN / Base Adresse Nationale](https://adresse.data.gouv.fr) | ODbL ; Licence Ouverte |
+
+**Licence des fichiers publiés** (`site/data/`) : les fichiers qui contiennent des données tirées d'OpenStreetMap (aménagements cyclables, stationnement) sont des bases dérivées publiées sous **ODbL** (© contributeurs OpenStreetMap) ; toute base qui en est tirée doit être partagée sous la même licence. Les autres suivent la licence de leur source (tableau ci-dessus).
 
 La méthode de calcul (comptage des côtés, rangs centiles, score) est détaillée sur la page « Sources et méthode » du site.
 
