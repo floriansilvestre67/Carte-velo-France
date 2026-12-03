@@ -279,9 +279,24 @@
     };
   })();
 
+  /* Les graphiques ne sont dessinés qu'à l'approche de l'écran : la page en compte une dizaine,
+     et sur téléphone la plupart sont loin en bas. Le premier affichage est ainsi plus rapide. */
+  var enAttente = {};
+  var observateur = window.IntersectionObserver ? new IntersectionObserver(function (entrees) {
+    entrees.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      var id = e.target.id;
+      observateur.unobserve(e.target);
+      if (enAttente[id]) { var config = enAttente[id]; delete enAttente[id]; etat.graphes[id] = new Chart(e.target, config); }
+    });
+  }, { rootMargin: "400px 0px" }) : null;
+
   function graphe(id, config) {
-    if (etat.graphes[id]) etat.graphes[id].destroy();
-    etat.graphes[id] = new Chart($(id), config);
+    if (etat.graphes[id]) { etat.graphes[id].destroy(); delete etat.graphes[id]; }
+    if (!observateur) { etat.graphes[id] = new Chart($(id), config); return; }
+    enAttente[id] = config;
+    observateur.unobserve($(id));          // le ré-observer déclenche un nouveau contrôle de visibilité
+    observateur.observe($(id));
   }
 
   function axes(opts) {
