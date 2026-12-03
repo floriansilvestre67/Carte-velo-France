@@ -444,6 +444,12 @@
   }
 
   function ouvrir() {
+    // Adresse ou position choisie sur la page d'accueil : proposée comme départ
+    var lieu = CVF.page.lieu && CVF.page.lieu();
+    if (!etat.depart && lieu) {
+      etat.depart = { lat: lieu.lat, lon: lieu.lon, nom: lieu.ici ? "Ma position" : lieu.nom };
+      $("it-depart").value = etat.depart.nom;
+    }
     CVF.page.modeItineraire(true);
     $("panneau-itineraire").hidden = false;
     CVF.poignee($("panneau-itineraire"));
@@ -601,6 +607,10 @@
     html += '<div class="actions-itineraire">' +
       '<button type="button" class="bouton-details" id="it-details" aria-expanded="' + etat.detailOuvert + '" aria-controls="it-detail">' +
         "<span>" + (etat.detailOuvert ? "Moins de détails" : "Plus de détails") + '</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>' +
+      '<a class="bouton-google" id="it-google" href="' + echapper(lienGoogleMaps(r)) + '" target="_blank" rel="noopener" ' +
+        'title="Google Maps recalcule son propre trajet à vélo, en passant par les mêmes étapes">Google Maps' +
+        '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H4v12h12v-4M11 3h6v6M17 3l-8 8"/></svg>' +
+        '<span class="visuellement-cache"> (ouvre le trajet à vélo dans un nouvel onglet)</span></a>' +
       '<details class="partager"><summary>Partager / Exporter</summary><div class="menu-partager">' +
         '<button type="button" id="it-copier">Copier le lien</button>' +
         '<button type="button" id="it-gpx">Télécharger le GPX</button></div></details>' +
@@ -727,6 +737,13 @@
     if (etat.mode === "touristique") q.set("detour", etat.detour);
     return q.toString().replace(/%2C/g, ",");
   };
+
+  /* Même trajet dans Google Maps, en mode vélo : départ, arrivée et étapes (Google calcule son propre tracé) */
+  function lienGoogleMaps(r) {
+    var q = "api=1&travelmode=bicycling&origin=" + enCoord(r.a) + "&destination=" + enCoord(r.b);
+    if (r.etapes.length) q += "&waypoints=" + r.etapes.map(enCoord).join("%7C");
+    return "https://www.google.com/maps/dir/?" + q;
+  }
 
   function copierLien() {
     var url = location.href, bouton = $("it-copier");

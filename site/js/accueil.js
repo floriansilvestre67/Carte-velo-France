@@ -12,7 +12,8 @@
   var ZOOM_COMMUNES = 10;     // à partir de ce zoom, les communes sont cliquables
 
   var etat = { geo: null, seuils: [], couches: {}, selection: null, ville: null, calqueVille: null,
-               calqueCommunes: null, communesChargees: {}, itineraire: false };
+               calqueCommunes: null, communesChargees: {}, itineraire: false,
+               lieu: null, repereLieu: null };   // lieu : adresse ou position venue de la page d'accueil
 
   var carte = CVF.creerCarte("carte");
   carte.zoomControl.setPosition("bottomright");
@@ -37,6 +38,7 @@
       majAdresse();
     },
     majAdresse: function () { majAdresse(); },
+    lieu: function () { return etat.lieu; },          // pour proposer ce lieu comme départ d'un itinéraire
     adresseItineraire: null
   };
 
@@ -110,7 +112,7 @@
     if (!(t.x > 0 && t.y > 0)) { etat.cadrageEnAttente = true; return; }
     var telephone = window.matchMedia("(max-width: 700px)").matches;
     var o = telephone
-      ? { paddingTopLeft: [20, 70], paddingBottomRight: [20, Math.round(t.y * 0.45)] }
+      ? { paddingTopLeft: [16, 70], paddingBottomRight: [Math.min(150, t.x * 0.38), Math.round(t.y * 0.45)] }   // à droite : boutons des calques
       : { paddingTopLeft: [Math.min(380, t.x * 0.4), 40], paddingBottomRight: [70, 40] };
     o.maxZoom = zoomMax;
     if (document.hidden) carte.fitBounds(bornes, L.extend(o, { animate: false }));
@@ -184,6 +186,7 @@
   }
 
   function choisirDepartement(code, recentrer) {
+    retirerLieu();
     if (etat.ville) choisirVille(null, true);
     var p = dep(code);
     if (!p) return;
@@ -207,6 +210,10 @@
   /* Adresse partageable : ?ville=CODE_INSEE ou ?dep=CODE, et &calques=vls,poi… (calques affichés) */
   function majAdresse() {
     var q = etat.ville ? "ville=" + etat.ville : etat.selection ? "dep=" + etat.selection : "";
+    if (etat.lieu) {
+      var ll = etat.lieu.lat + "," + etat.lieu.lon;
+      q += (q ? "&" : "") + (etat.lieu.ici ? "ici=" + ll : "lieu=" + ll + "&ln=" + encodeURIComponent(etat.lieu.nom));
+    }
     var actifs = calques ? calques.actifs() : [];
     if (actifs.length) q += (q ? "&" : "") + "calques=" + actifs.join(",");
     // Itinéraire affiché : ses paramètres (départ, arrivée, mode) s'ajoutent à l'adresse
@@ -215,7 +222,8 @@
     history.replaceState(null, "", location.pathname + (q ? "?" + q : ""));
   }
 
-  function choisirVille(code, sansFermer) {
+  function choisirVille(code, sansFermer, sansCadrer) {
+    if (etat.lieu && code && code !== etat.lieu.ville) retirerLieu();   // autre ville choisie : le repère s'efface
     if (etat.calqueVille) { carte.removeLayer(etat.calqueVille); etat.calqueVille = null; }
     etat.ville = code || null;
     majAdresse();
@@ -239,7 +247,7 @@
         // Seule la ville est colorée (selon son score), détourée en trait gras
         etat.calqueVille = L.geoJSON(forme, { interactive: false,
           style: { color: "#1f2a2e", weight: 4, fill: true, fillColor: couleur(c.sc), fillOpacity: 0.35 } }).addTo(carte);
-        centrerSur(etat.calqueVille.getBounds(), 13);
+        if (!sansCadrer) centrerSur(etat.calqueVille.getBounds(), 13);
       }
       var sur = (f.score_communes || {}).sur;
       fiche(c.n || code, (dep(d) || {}).nom || "", c.sc,
@@ -255,6 +263,59 @@
       el.innerHTML = '<p class="message-erreur" role="alert">La fiche de cette ville n\'a pas pu être chargée.</p>';
       el.hidden = false;
     });
+  }
+
+  // ---------------------------------------------------------------- adresse ou position venue de l'accueil
+
+  function lireCoordonnees(t) {
+    var m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(t || "");
+    return m ? { lat: Number(m[1]), lon: Number(m[2]) } : null;
+  }
+
+  /* Repère bien visible : épingle et étiquette pour une adresse, point bleu « Vous êtes ici » pour la position */
+  function placerLieu(lieu) {
+    retirerLieu();
+    etat.lieu = lieu;
+    var ll = [lieu.lat, lieu.lon];
+    var m = lieu.ici
+      ? L.marker(ll, { icon: L.divIcon({ className: "repere-ici", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] }),
+                       keyboard: false, zIndexOffset: 1000 })
+      : L.marker(ll, { icon: L.divIcon({ className: "repere-lieu", iconSize: [30, 40], iconAnchor: [15, 38],
+                         html: '<svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 1C7.3 1 1 7.1 1 14.7 1 25 15 39 15 39s14-14 14-24.3C29 7.1 22.7 1 15 1z"/><circle cx="15" cy="14.5" r="5.2"/></svg>' }),
+                       title: lieu.nom, keyboard: false, zIndexOffset: 1000 });
+    m.bindTooltip(echapper(lieu.nom), { permanent: true, direction: "top", offset: lieu.ici ? [0, -12] : [0, -36],
+                                        className: "etiquette-lieu" });
+    etat.repereLieu = m.addTo(carte);
+    centrerSur(L.latLngBounds([ll, ll]), lieu.ici ? 15 : 16);
+    majAdresse();
+  }
+
+  function retirerLieu() {
+    if (etat.repereLieu) { carte.removeLayer(etat.repereLieu); etat.repereLieu = null; }
+    if (etat.lieu) { etat.lieu = null; majAdresse(); }
+  }
+
+  /* Commune qui contient un point : cherchée sur place dans les contours (rien n'est envoyé) */
+  function dansPolygone(lat, lon, anneaux) {
+    var dedans = false;
+    anneaux.forEach(function (a) {
+      for (var i = 0, j = a.length - 1; i < a.length; j = i++) {
+        if ((a[i][1] > lat) !== (a[j][1] > lat) && lon < (a[j][0] - a[i][0]) * (lat - a[i][1]) / (a[j][1] - a[i][1]) + a[i][0]) dedans = !dedans;
+      }
+    });
+    return dedans;
+  }
+  function contient(geometrie, lat, lon) {
+    var polys = geometrie.type === "Polygon" ? [geometrie.coordinates] : geometrie.type === "MultiPolygon" ? geometrie.coordinates : [];
+    return polys.some(function (p) { return dansPolygone(lat, lon, p); });
+  }
+  function communeDuPoint(lat, lon) {
+    var d = etat.geo.features.find(function (f) { return contient(f.geometry, lat, lon); });
+    if (!d) return Promise.resolve(null);
+    return CVF.fichier("contours/" + d.properties.code + ".geojson").then(function (g) {
+      var c = g.features.find(function (f) { return contient(f.geometry, lat, lon); });
+      return c ? c.properties.code : null;
+    }).catch(function () { return null; });
   }
 
   // ---------------------------------------------------------------- communes cliquables en zoomant
@@ -362,7 +423,19 @@
     (q.get("calques") || "").split(",").forEach(function (nom) {
       if (calques.noms.indexOf(nom) >= 0) calques.basculer(nom, true);
     });
+    var lieu = lireCoordonnees(q.get("lieu")), ici = lireCoordonnees(q.get("ici"));
     if (q.get("de") && q.get("a")) { /* itinéraire partagé : ouvert par js/itineraire.js */ }
+    else if (lieu || ici) {
+      // Adresse ou position choisie sur la page d'accueil : repère bien visible, zoom dessus,
+      // et fiche de la commune (sans recadrer sur toute la commune)
+      var p = lieu || ici;
+      placerLieu({ lat: p.lat, lon: p.lon, ici: !lieu, nom: lieu ? (q.get("ln") || "Adresse choisie") : "Vous êtes ici",
+                   ville: ville && /^[0-9AB]{5}$/i.test(ville) ? ville.toUpperCase() : null });
+      if (etat.lieu.ville) choisirVille(etat.lieu.ville, false, true);
+      else communeDuPoint(p.lat, p.lon).then(function (code) {
+        if (code && etat.lieu) { etat.lieu.ville = code; choisirVille(code, false, true); }
+      });
+    }
     else if (ville && /^[0-9AB]{5}$/i.test(ville)) choisirVille(ville.toUpperCase());
     else if (depDemande && dep(depDemande.toUpperCase())) choisirDepartement(depDemande.toUpperCase(), true);
   }).catch(function (e) {

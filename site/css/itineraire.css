@@ -79,6 +79,13 @@
 .note-itineraire { margin: 4px 0 0; font-size: 0.85rem; color: var(--encre-douce); }
 .actions-itineraire { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 10px; }
 .partager { position: relative; }
+.bouton-google {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px;
+  border: 1px solid #b9c6c2; border-radius: 999px; font-size: 0.9rem; font-weight: 700; color: var(--encre); text-decoration: none;
+}
+.bouton-google svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bouton-google:hover { background: #eaf5f0; border-color: var(--vert-fonce); }
+.bouton-google:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
 .partager summary {
   list-style: none; display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; cursor: pointer;
   border: 1px solid #b9c6c2; border-radius: 999px; font-size: 0.9rem; font-weight: 700;
@@ -86,11 +93,12 @@
 .partager summary::-webkit-details-marker { display: none; }
 .partager summary:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
 .menu-partager { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.menu-partager button, .bouton-secondaire {
+.menu-partager button, .menu-partager a, .bouton-secondaire {
   font: inherit; font-size: 0.88rem; text-align: left; padding: 7px 12px; border: 1px solid var(--trait);
   border-radius: 8px; background: #ffffff; color: var(--encre); cursor: pointer;
 }
-.menu-partager button:hover, .bouton-secondaire:hover { background: #eaf5f0; }
+.menu-partager button:hover, .menu-partager a:hover, .bouton-secondaire:hover { background: #eaf5f0; }
+.menu-partager a { display: block; text-decoration: none; }
 .lien-modifier { display: none; }
 .detail-itineraire table { width: 100%; }
 .liste-etapes { list-style: none; margin: 0 0 8px; padding: 0; font-size: 0.88rem; }
