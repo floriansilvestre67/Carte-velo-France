@@ -84,6 +84,9 @@ table.classable thead th[aria-sort="ascending"] button::after { content: "▲"; 
   .filtres { position: static; }
   .filtre { flex: 1 1 140px; }
   .filtre select { min-width: 0; max-width: none; width: 100%; }
+  /* Période : sur toute la largeur, pour lire les années en entier */
+  .filtre-annees { flex: 1 1 100%; }
+  .filtre-annees div select { flex: 1; min-width: 0; }
   .stats { padding: 16px 16px 48px; }
   .titre-zone h1 { font-size: 1.45rem; }
   .chiffre { padding-left: 0 !important; border-left: 0 !important; }

@@ -43,8 +43,13 @@
       <!-- Choix avant d'ouvrir la carte : une ville ou un département, et ce qu'on veut y voir.
            Sans JavaScript, le formulaire ouvre simplement la carte. -->
       <form class="choix-carte" id="choix-carte" novalidate action="carte.html" method="get" aria-labelledby="guide-choix">
+        <!-- Deux usages : explorer un lieu, ou préparer un trajet à vélo -->
+        <div class="onglets-choix" role="radiogroup" aria-label="Que voulez-vous faire ?">
+          <label><input type="radio" name="usage" value="explorer" checked><span>Explorer un lieu</span></label>
+          <label><input type="radio" name="usage" value="trajet"><span>Trajet à vélo</span></label>
+        </div>
         <p class="guide-choix" id="guide-choix">Choisissez votre ville, une adresse ou votre position, et sélectionnez les paramètres qui vous intéressent</p>
-        <div class="champ-ville">
+        <div class="champ-ville" id="bloc-explorer">
           <label class="visuellement-cache" for="recherche-ville">Ville, département ou adresse</label>
           <div class="ligne-recherche">
             <input type="search" id="recherche-ville" placeholder="Ville, département ou adresse" spellcheck="false" autocomplete="off" required aria-required="true" aria-describedby="aide-choix">
@@ -55,6 +60,25 @@
           <ul id="suggestions-ville" class="suggestions" hidden></ul>
           <p class="aide-choix" id="aide-choix" hidden></p>
         </div>
+        <div class="bloc-trajet" id="bloc-trajet" hidden>
+          <div class="champ-trajet">
+            <label for="trajet-depart">Départ</label>
+            <input type="text" id="trajet-depart" placeholder="Adresse ou « Ma position »" autocomplete="off" spellcheck="false">
+            <ul id="trajet-depart-liste" class="suggestions" role="listbox" hidden></ul>
+          </div>
+          <div class="champ-trajet">
+            <label for="trajet-arrivee">Arrivée</label>
+            <input type="text" id="trajet-arrivee" placeholder="ex. Gare de Strasbourg" autocomplete="off" spellcheck="false">
+            <ul id="trajet-arrivee-liste" class="suggestions" role="listbox" hidden></ul>
+          </div>
+          <fieldset class="types-trajet">
+            <legend class="visuellement-cache">Type de trajet</legend>
+            <label><input type="radio" name="type-trajet" value="sur" checked><span>Le plus sûr</span></label>
+            <label><input type="radio" name="type-trajet" value="rapide"><span>Le plus rapide</span></label>
+            <label><input type="radio" name="type-trajet" value="touristique"><span>Touristique</span></label>
+          </fieldset>
+          <p class="aide-choix" id="aide-trajet" role="alert" hidden></p>
+        </div>
         <fieldset class="cases-calques">
           <legend class="visuellement-cache">Paramètres à afficher sur la carte</legend>
           <label><input type="checkbox" name="calque" value="vls"><span>Vélos en libre-service</span></label>
@@ -62,7 +86,7 @@
           <label><input type="checkbox" name="calque" value="stationnement"><span>Stationnement</span></label>
           <label><input type="checkbox" name="calque" value="poi"><span>Lieux à visiter</span></label>
         </fieldset>
-        <button type="submit" class="bouton-principal">Voir la carte
+        <button type="submit" class="bouton-principal"><span id="texte-bouton">Voir la carte</span>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"/></svg></button>
       </form>
     </div>
@@ -87,6 +111,7 @@
     <p><a href="mentions-legales.html">Mentions légales et confidentialité</a></p>
   </footer>
   <script src="js/ville.js"></script>
+  <script src="js/commun.js"></script>
   <script src="js/intro.js"></script>
 </body>
 </html>

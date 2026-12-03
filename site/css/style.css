@@ -315,24 +315,33 @@ input[type="search"] {
 
 /* ---------- Bascules des calques : flottantes sur la carte, toujours visibles (deux cartes) ---------- */
 
-.bascules { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.bascules { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .leaflet-control.bascules { margin-top: 10px; margin-right: 10px; }
+/* Boutons ronds avec le seul pictogramme ; le nom apparaît à gauche au survol, au clavier,
+   et un court instant après un appui (téléphone) */
 .bascule {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 13px 6px 10px;
-  border-radius: 999px; border: 1px solid #b9c6c2; background: #ffffff; color: var(--encre);
-  font: inherit; font-size: 0.85rem; font-weight: 700; line-height: 1.1; cursor: pointer;
-  box-shadow: 0 1px 4px rgba(31, 42, 46, 0.18);
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid #b9c6c2; background: #ffffff;
+  color: var(--encre); font: inherit; cursor: pointer; box-shadow: 0 1px 4px rgba(31, 42, 46, 0.18);
 }
-.bascule svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
+.bascule svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
   stroke-linecap: round; stroke-linejoin: round; }
+.bascule > span {
+  position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); white-space: nowrap;
+  padding: 5px 9px; border-radius: 6px; background: var(--encre); color: #ffffff; font-size: 0.82rem; font-weight: 700;
+  opacity: 0; pointer-events: none; transition: opacity 0.15s;
+}
+.bascule:hover > span, .bascule:focus-visible > span, .bascule.montre-nom > span { opacity: 1; }
 .bascule:hover { border-color: var(--vert-fonce); }
 .bascule[aria-pressed="true"] { background: var(--vert-fonce); border-color: var(--vert-fonce); color: #ffffff; }
 .bascule:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
 /* Calque actif mais rien à voir à ce niveau de zoom : petit point d'attente (détail dans l'infobulle) */
-.bascule.en-attente::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #f2c14e; flex: none; }
+.bascule.en-attente::after {
+  content: ""; position: absolute; top: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%;
+  background: #f2c14e; border: 2px solid #ffffff;
+}
 @media (max-width: 640px) {
-  .bascule { min-height: 44px; padding: 6px 11px 6px 9px; font-size: 0.8rem; }
-  .leaflet-control.bascules { margin-top: 8px; margin-right: 8px; gap: 5px; }
+  .leaflet-control.bascules { margin-top: 8px; margin-right: 8px; gap: 7px; }
 }
 
 .legendes-calques { font-size: 0.85rem; color: var(--encre-douce); }

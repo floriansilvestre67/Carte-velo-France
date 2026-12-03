@@ -384,7 +384,13 @@
           bouton.title = b.aide;
           bouton.setAttribute("aria-label", b.aide);
           bouton.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true">' + b.picto + "</svg><span>" + b.libelle + "</span>";
-          bouton.addEventListener("click", function () { basculer(b.nom, !actifs[b.nom]); });
+          bouton.addEventListener("click", function () {
+            basculer(b.nom, !actifs[b.nom]);
+            // Le nom du calque s'affiche un instant (utile sur téléphone, où il n'y a pas de survol)
+            bouton.classList.add("montre-nom");
+            clearTimeout(bouton._minuterie);
+            bouton._minuterie = setTimeout(function () { bouton.classList.remove("montre-nom"); }, 1500);
+          });
           boutons[b.nom] = bouton;
         });
         statut = L.DomUtil.create("span", "visuellement-cache", div);
@@ -449,8 +455,80 @@
     }, { passive: true });
   }
 
+  /* Champ d'adresse avec suggestions (Base Adresse Nationale, via la Géoplateforme de l'IGN),
+     utilisé par l'itinéraire et la page d'accueil. surChoix({ lat, lon, nom } | { maPosition: true }) */
+  function champAdresse(champ, liste, avecMaPosition, surChoix, surErreur) {
+    var resultats = [], actif = -1, minuterie = null, requete = 0;
+    function fermer() { liste.hidden = true; liste.innerHTML = ""; champ.setAttribute("aria-expanded", "false"); actif = -1; }
+    function afficher() {
+      liste.innerHTML = resultats.map(function (r, i) {
+        return '<li role="option" id="' + liste.id + "-" + i + '" aria-selected="' + (i === actif) + '" data-i="' + i + '">' +
+          (r.maPosition ? '<span class="sugg-position">Ma position</span>'
+            : echapper(r.nom) + (r.detail ? ' <span class="sugg-detail">' + echapper(r.detail) + "</span>" : "")) + "</li>";
+      }).join("");
+      liste.hidden = !resultats.length;
+      champ.setAttribute("aria-expanded", resultats.length ? "true" : "false");
+      if (actif >= 0) champ.setAttribute("aria-activedescendant", liste.id + "-" + actif);
+      else champ.removeAttribute("aria-activedescendant");
+    }
+    function choisir(i) {
+      var r = resultats[i];
+      if (!r) return;
+      champ.value = r.maPosition ? "Ma position" : r.nom;
+      fermer();
+      surChoix(r);
+    }
+    function chercher() {
+      var texte = champ.value.trim();
+      var base = avecMaPosition ? [{ maPosition: true }] : [];
+      if (texte.length < 3 || /^ma position$/i.test(texte)) {
+        resultats = !texte || /^ma pos/i.test(texte) ? base : []; actif = -1; afficher(); return;
+      }
+      var n = ++requete;
+      fetch("https://data.geopf.fr/geocodage/search?limit=5&autocomplete=1&q=" + encodeURIComponent(texte)).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      }).then(function (j) {
+        if (n !== requete) return;
+        resultats = (/^ma pos/i.test(texte) && avecMaPosition ? base : []).concat((j.features || []).map(function (f) {
+          var p = f.properties;
+          return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
+                   nom: p.label, detail: p.type === "municipality" ? (p.context || "") : "" };
+        }));
+        actif = -1; afficher();
+      }).catch(function () {
+        if (n !== requete) return;
+        resultats = []; afficher();
+        if (surErreur) surErreur();
+      });
+    }
+    champ.setAttribute("role", "combobox");
+    champ.setAttribute("aria-autocomplete", "list");
+    champ.setAttribute("aria-controls", liste.id);
+    champ.setAttribute("aria-expanded", "false");
+    champ.addEventListener("input", function () {
+      champ.dataset.choisi = "";
+      surChoix(null);
+      clearTimeout(minuterie);
+      minuterie = setTimeout(chercher, 250);
+    });
+    champ.addEventListener("focus", function () { if (!champ.value) chercher(); });
+    champ.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" && resultats.length) { actif = (actif + 1) % resultats.length; afficher(); e.preventDefault(); }
+      else if (e.key === "ArrowUp" && resultats.length) { actif = (actif - 1 + resultats.length) % resultats.length; afficher(); e.preventDefault(); }
+      else if (e.key === "Enter" && !liste.hidden) { choisir(actif >= 0 ? actif : 0); e.preventDefault(); }
+      else if (e.key === "Escape") fermer();
+    });
+    champ.addEventListener("blur", function () { setTimeout(fermer, 150); });
+    liste.addEventListener("mousedown", function (e) {
+      var li = e.target.closest("li[data-i]");
+      if (li) { e.preventDefault(); choisir(Number(li.getAttribute("data-i"))); }
+    });
+  }
+
   window.CVF = {
     poignee: poignee,
+    champAdresse: champAdresse,
     COULEURS: COULEURS, COULEUR_INDISPO: COULEUR_INDISPO,
     echapper: echapper, ordinal: ordinal, nombre: nombre, dateFr: dateFr,
     seuilsQuantiles: seuilsQuantiles, classe: classe, couleur: couleur,
