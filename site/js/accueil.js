@@ -330,7 +330,12 @@
       etat.calqueCommunes = L.featureGroup().addTo(carte);
     }
     var zoomOk = carte.getZoom() >= ZOOM_COMMUNES;
-    var voulus = zoomOk ? departementsVisibles().slice(0, 4) : [];
+    // Départements au centre de l'écran seulement (cadre réduit d'un quart de chaque côté) : on évite
+    // de charger les communes de voisins à peine visibles ; ils se chargent si l'on se déplace vers eux.
+    var centre = carte.getBounds().pad(-0.25);
+    var voulus = zoomOk ? Object.keys(etat.couches).filter(function (c) {
+      return centre.intersects(etat.couches[c].getBounds());
+    }).slice(0, 4) : [];
     if (etat.selection && voulus.indexOf(etat.selection) < 0) voulus.unshift(etat.selection);
     // Communes déjà chargées : affichées si zoom suffisant ou si c'est le département choisi
     Object.keys(etat.communesChargees).forEach(function (d) {
