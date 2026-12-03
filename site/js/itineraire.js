@@ -260,22 +260,38 @@
 
   // ---------------------------------------------------------------- calcul BRouter
 
+  /* Appel à BRouter. En cas d'erreur passagère du serveur (pas de réponse, erreur interne, calcul
+     abandonné), un seul nouvel essai est fait 2 secondes plus tard : un trajet qui réussit du premier
+     coup n'est donc jamais ralenti. Pas de nouvel essai quand le serveur dit être saturé ou qu'il
+     n'existe pas de trajet : réessayer ne changerait rien. */
   function appelerBRouter(points, profil) {
     var lonlats = points.map(function (p) { return cinq(p.lon) + "," + cinq(p.lat); }).join("|");
-    return fetch(URL_BROUTER + "?lonlats=" + lonlats + "&profile=" + profil + "&alternativeidx=0&format=geojson")
-      .catch(function () { throw new Error("Le service de calcul d'itinéraire (BRouter) ne répond pas. Réessayez dans un instant."); })
-      .then(function (r) {
-        if (r.ok) return r.json();
-        return r.text().then(function (t) {
-          if (r.status === 403 || r.status === 429 || /retry later/i.test(t)) {
-            throw new Error("Le service de calcul d'itinéraire (BRouter) est très sollicité. Réessayez dans une minute.");
-          }
-          throw new Error(/not mapped|no route|position not/i.test(t)
-            ? "Aucun itinéraire à vélo trouvé entre ces deux points (point de départ ou d'arrivée trop loin d'une voie praticable)."
-            : "Le calcul de l'itinéraire a échoué. Réessayez dans un instant.");
+    var longueur = 0;
+    for (var i = 1; i < points.length; i++) longueur += distance([points[i - 1].lat, points[i - 1].lon], [points[i].lat, points[i].lon]);
+    var echec = longueur > 50000
+      ? "Le service n'a pas pu calculer ce long trajet pour le moment. Réessayez dans un instant, ou découpez-le en plusieurs étapes."
+      : "Le calcul de l'itinéraire a échoué. Réessayez dans un instant.";
+    var passager = function (message) { var e = new Error(message); e.passager = true; return e; };
+    var essai = function () {
+      return fetch(URL_BROUTER + "?lonlats=" + lonlats + "&profile=" + profil + "&alternativeidx=0&format=geojson")
+        .catch(function () { throw passager(longueur > 50000 ? echec : "Le service de calcul d'itinéraire (BRouter) ne répond pas. Réessayez dans un instant."); })
+        .then(function (r) {
+          if (r.ok) return r.json().catch(function () { throw passager(echec); });
+          return r.text().then(function (t) {
+            if (r.status === 403 || r.status === 429 || /retry later/i.test(t)) {
+              throw new Error("Le service de calcul d'itinéraire (BRouter) est très sollicité. Réessayez dans une minute.");
+            }
+            if (/not mapped|no route|position not/i.test(t)) {
+              throw new Error("Aucun itinéraire à vélo trouvé entre ces deux points (point de départ ou d'arrivée trop loin d'une voie praticable).");
+            }
+            throw passager(echec);
+          });
         });
-      })
-      .then(lireTrajet);
+    };
+    return essai().catch(function (e) {
+      if (!e.passager) throw e;
+      return new Promise(function (ok) { setTimeout(ok, 2000); }).then(essai);
+    }).then(lireTrajet);
   }
 
   /* Types d'aménagement d'un tronçon, d'après les attributs OpenStreetMap (WayTags) que renvoie BRouter */
