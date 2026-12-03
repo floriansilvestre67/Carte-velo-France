@@ -103,3 +103,17 @@
   .panneau-itineraire.reduit > :not(.poignee):not(.fiche-tete) { display: none !important; }
   .fiche-courte.reduit .fiche-tete, .panneau-itineraire.reduit .fiche-tete { cursor: pointer; }
 }
+
+/* Adresse ou position choisie sur la page d'accueil : repère bien visible */
+.repere-lieu svg { width: 30px; height: 40px; filter: drop-shadow(0 2px 3px rgba(31, 42, 46, 0.45)); }
+.repere-lieu path { fill: #c2410c; stroke: #ffffff; stroke-width: 2; }
+.repere-lieu circle { fill: #ffffff; }
+.repere-ici span {
+  display: block; width: 22px; height: 22px; border-radius: 50%; background: #1a73e8; border: 3px solid #ffffff;
+  box-shadow: 0 0 0 6px rgba(26, 115, 232, 0.25), 0 1px 4px rgba(31, 42, 46, 0.4);
+}
+.leaflet-tooltip.etiquette-lieu {
+  width: max-content; max-width: min(240px, 52vw); white-space: normal; font-weight: 700; font-size: 0.85rem; padding: 5px 9px;
+  border-radius: 8px; border: 0; background: var(--encre); color: #ffffff; box-shadow: 0 2px 8px rgba(31, 42, 46, 0.3);
+}
+.leaflet-tooltip.etiquette-lieu::before { border-top-color: var(--encre); }

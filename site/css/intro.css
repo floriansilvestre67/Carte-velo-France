@@ -43,6 +43,23 @@
 }
 .choix-carte input[type="search"]:focus-visible { outline: 3px solid #f2a900; outline-offset: 1px; }
 .aide-choix { margin: 6px 0 0; font-size: 0.88rem; color: #a3341f; }
+/* Champ de recherche et bouton « Ma position » côte à côte */
+.ligne-recherche { display: flex; gap: 8px; }
+.ligne-recherche input[type="search"] { flex: 1; min-width: 0; }
+.bouton-position {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 46px; padding: 0 14px;
+  border: 1px solid #b9c6c2; border-radius: 10px; background: #ffffff; color: var(--encre);
+  font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.bouton-position svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.bouton-position:hover { border-color: var(--vert-fonce); }
+.bouton-position.actif { background: #eaf5f0; border-color: var(--vert-fonce); color: var(--vert-fonce); }
+.bouton-position:disabled { opacity: 0.7; cursor: progress; }
+.bouton-position:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+@media (max-width: 420px) {
+  .bouton-position { width: 46px; padding: 0; justify-content: center; }
+  .bouton-position span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
 
 /* Paramètres : pastilles cochables (la case reste une vraie case, lisible au clavier) */
 .cases-calques { border: 0; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }

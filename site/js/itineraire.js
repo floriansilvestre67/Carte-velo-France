@@ -444,6 +444,12 @@
   }
 
   function ouvrir() {
+    // Adresse ou position choisie sur la page d'accueil : proposée comme départ
+    var lieu = CVF.page.lieu && CVF.page.lieu();
+    if (!etat.depart && lieu) {
+      etat.depart = { lat: lieu.lat, lon: lieu.lon, nom: lieu.ici ? "Ma position" : lieu.nom };
+      $("it-depart").value = etat.depart.nom;
+    }
     CVF.page.modeItineraire(true);
     $("panneau-itineraire").hidden = false;
     CVF.poignee($("panneau-itineraire"));

@@ -4,6 +4,9 @@
      var r = RechercheVille.attacher(champ, liste, function (ville) { ... });
      // option : proposer aussi les départements (nom ou numéro) ; le choix a alors type « departement »
      RechercheVille.attacher(champ, liste, surChoix, { departements: function () { return [{ code, nom }, …]; } });
+     // option : proposer aussi des adresses précises (Base Adresse Nationale, via la Géoplateforme de l'IGN),
+     // après les communes ; le choix a alors type « adresse » : { nom, lat, lon, citycode }
+     RechercheVille.attacher(champ, liste, surChoix, { adresses: true });
      r.afficher("Clermont-Ferrand");        // texte affiché dans le champ
      RechercheVille.trouver("63113").then(function (ville) { ... });
 
@@ -62,6 +65,27 @@
     return res.slice(0, max || 8);
   }
 
+  /* Le texte ressemble-t-il à une adresse (« 12 rue… », « place Bellecour Lyon ») plutôt qu'à un nom de ville ? */
+  function ressembleAdresse(texte) {
+    var t = String(texte).trim();
+    if (t.length < 5 || /^\d{2,5}$/.test(t)) return false;
+    return /\d/.test(t) || t.split(/\s+/).length >= 2;
+  }
+
+  /* Adresses précises (rues, numéros, lieux-dits) ; les communes sont déjà proposées par l'index */
+  function chercherAdresses(texte) {
+    return fetch("https://data.geopf.fr/geocodage/search?limit=5&autocomplete=1&q=" + encodeURIComponent(texte))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        return (j.features || []).filter(function (f) { return f.properties.type !== "municipality"; }).slice(0, 4)
+          .map(function (f) {
+            return { type: "adresse", nom: f.properties.label, citycode: f.properties.citycode,
+                     lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+          });
+      })
+      .catch(function () { return []; });
+  }
+
   function trouver(code) {
     return index().then(function (liste) {
       return liste.find(function (v) { return v.code === code; }) || null;
@@ -85,7 +109,7 @@
 
   function attacher(champ, liste, surChoix, options) {
     options = options || {};
-    var resultats = [], actif = -1, idListe = liste.id;
+    var resultats = [], actif = -1, idListe = liste.id, minuterieAdresse = null;
     champ.setAttribute("role", "combobox");
     champ.setAttribute("aria-autocomplete", "list");
     champ.setAttribute("aria-expanded", "false");
@@ -105,7 +129,8 @@
       if (!resultats.length) {
         var vide = document.createElement("li");
         vide.className = "aucun"; vide.setAttribute("role", "option"); vide.setAttribute("aria-disabled", "true");
-        vide.textContent = options.departements ? "Aucun département ni aucune commune ne correspond." : "Aucune commune ne correspond.";
+        vide.textContent = options.adresses ? "Aucune ville, aucun département ni aucune adresse ne correspond."
+          : options.departements ? "Aucun département ni aucune commune ne correspond." : "Aucune commune ne correspond.";
         liste.appendChild(vide);
       }
       resultats.forEach(function (v, i) {
@@ -116,6 +141,7 @@
         var nom = document.createElement("span"); nom.className = "nom"; nom.textContent = v.nom;
         var info = document.createElement("span"); info.className = "info";
         info.textContent = v.type === "departement" ? "Département " + v.code
+          : v.type === "adresse" ? "Adresse"
           : (v.codesPostaux ? v.codesPostaux.split(" ").slice(0, 3).join(", ") : v.code) +
             (v.population ? ", " + new Intl.NumberFormat("fr-FR").format(v.population) + " hab." : "");
         li.appendChild(nom); li.appendChild(info);
@@ -143,8 +169,25 @@
       index().then(function (l) {
         if (champ.value !== texte) return;      // l'utilisateur a continué à taper
         var deps = options.departements ? rechercherDepartements(options.departements(), texte, 3) : [];
-        resultats = deps.concat(rechercher(l, texte, 8 - deps.length));
-        actif = resultats.length ? 0 : -1; dessiner();
+        resultats = deps.concat(rechercher(l, texte, (options.adresses ? 5 : 8) - deps.length));
+        actif = resultats.length ? 0 : -1;
+        if (options.adresses && ressembleAdresse(texte)) {
+          // Adresses : demandées après une courte pause de frappe, ajoutées sous les communes
+          if (!resultats.length) { liste.innerHTML = '<li class="aucun" role="option" aria-disabled="true">Recherche…</li>'; liste.hidden = false; }
+          else dessiner();
+          clearTimeout(minuterieAdresse);
+          minuterieAdresse = setTimeout(function () {
+            if (champ.value !== texte) return;
+            chercherAdresses(texte).then(function (adr) {
+              if (champ.value !== texte) return;
+              resultats = resultats.concat(adr);
+              if (actif < 0 && resultats.length) actif = 0;
+              dessiner();
+            });
+          }, 250);
+          return;
+        }
+        dessiner();
       }).catch(function () {
         resultats = []; liste.innerHTML = '<li class="aucun" role="option" aria-disabled="true">Liste des communes indisponible.</li>';
         liste.hidden = false;

@@ -43,10 +43,15 @@
       <!-- Choix avant d'ouvrir la carte : une ville ou un département, et ce qu'on veut y voir.
            Sans JavaScript, le formulaire ouvre simplement la carte. -->
       <form class="choix-carte" id="choix-carte" novalidate action="carte.html" method="get" aria-labelledby="guide-choix">
-        <p class="guide-choix" id="guide-choix">Choisissez votre ville et sélectionnez les paramètres qui vous intéressent</p>
+        <p class="guide-choix" id="guide-choix">Choisissez votre ville, une adresse ou votre position, et sélectionnez les paramètres qui vous intéressent</p>
         <div class="champ-ville">
-          <label class="visuellement-cache" for="recherche-ville">Ville ou département</label>
-          <input type="search" id="recherche-ville" placeholder="Ville ou département" spellcheck="false" autocomplete="off" required aria-required="true" aria-describedby="aide-choix">
+          <label class="visuellement-cache" for="recherche-ville">Ville, département ou adresse</label>
+          <div class="ligne-recherche">
+            <input type="search" id="recherche-ville" placeholder="Ville, département ou adresse" spellcheck="false" autocomplete="off" required aria-required="true" aria-describedby="aide-choix">
+            <button type="button" class="bouton-position" id="ma-position" title="Utiliser ma position actuelle">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.2"/><circle cx="10" cy="10" r="6.5"/><path d="M10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5"/></svg>
+              <span>Ma position</span></button>
+          </div>
           <ul id="suggestions-ville" class="suggestions" hidden></ul>
           <p class="aide-choix" id="aide-choix" hidden></p>
         </div>
