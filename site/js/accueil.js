@@ -77,7 +77,7 @@
         couche.on({
           mouseover: function () { if (!etat.ville && !etat.itineraire && f.properties.code !== etat.selection) couche.setStyle({ weight: 2, color: "#1f2a2e" }); },
           mouseout: function () { couche.setStyle(style(f)); },
-          click: function () { if (!etat.itineraire) choisirDepartement(f.properties.code); }
+          click: function () { if (!etat.itineraire) choisirDepartement(f.properties.code, true); }
         });
       }
     }).addTo(carte);
@@ -104,11 +104,17 @@
     else cadrerFrance();
   }
 
+  /* Zoom sur une zone, en laissant de la place à la fiche : à gauche sur ordinateur, en bas sur téléphone */
   function centrerSur(bornes, zoomMax) {
     var t = carte.getSize();
     if (!(t.x > 0 && t.y > 0)) { etat.cadrageEnAttente = true; return; }
-    if (document.hidden) carte.fitBounds(bornes, { padding: [40, 40], maxZoom: zoomMax, animate: false });
-    else carte.flyToBounds(bornes, { padding: [40, 40], maxZoom: zoomMax, duration: 0.6 });
+    var telephone = window.matchMedia("(max-width: 700px)").matches;
+    var o = telephone
+      ? { paddingTopLeft: [20, 70], paddingBottomRight: [20, Math.round(t.y * 0.45)] }
+      : { paddingTopLeft: [Math.min(380, t.x * 0.4), 40], paddingBottomRight: [70, 40] };
+    o.maxZoom = zoomMax;
+    if (document.hidden) carte.fitBounds(bornes, L.extend(o, { animate: false }));
+    else carte.flyToBounds(bornes, L.extend(o, { duration: 0.6 }));
   }
 
   function departementsVisibles() {
@@ -174,6 +180,7 @@
     if (recherche) recherche.afficher("");
     majAdresse();
     recolorer();
+    majCommunes();
   }
 
   function choisirDepartement(code, recentrer) {
@@ -184,7 +191,8 @@
     majAdresse();
     recolorer();
     if (recherche) recherche.afficher(p.nom);
-    if (recentrer && etat.couches[code]) centrerSur(etat.couches[code].getBounds(), 9);
+    if (recentrer && etat.couches[code]) centrerSur(etat.couches[code].getBounds(), 10);
+    majCommunes();                                     // ses communes deviennent cliquables tout de suite
     // Rang parmi les départements qui ont un score ; ex æquo si un autre a exactement le même score
     var classes = proprietes().filter(function (q) { return q.score != null; });
     var egaux = classes.filter(function (q) { return q.score === p.score; }).length;
@@ -251,21 +259,33 @@
 
   // ---------------------------------------------------------------- communes cliquables en zoomant
 
+  /* Communes cliquables : celles du département choisi, et toutes celles visibles à partir du zoom 10.
+     Elles sont dessinées dans un calque à part, toujours AU-DESSUS des départements : le département
+     choisi (mis en avant) ne peut donc plus intercepter les clics destinés à une ville. */
   function majCommunes() {
-    if (carte.getZoom() < ZOOM_COMMUNES) {
-      if (etat.calqueCommunes) carte.removeLayer(etat.calqueCommunes);
-      return;
-    }
     if (!etat.calqueCommunes) {
-      etat.calqueCommunes = L.featureGroup();
+      carte.createPane("calqueCommunes");
+      carte.getPane("calqueCommunes").style.zIndex = 405;          // départements : 400
+      etat.calqueCommunes = L.featureGroup().addTo(carte);
     }
-    if (!carte.hasLayer(etat.calqueCommunes)) etat.calqueCommunes.addTo(carte);
-    departementsVisibles().slice(0, 4).forEach(function (d) {
+    var zoomOk = carte.getZoom() >= ZOOM_COMMUNES;
+    var voulus = zoomOk ? departementsVisibles().slice(0, 4) : [];
+    if (etat.selection && voulus.indexOf(etat.selection) < 0) voulus.unshift(etat.selection);
+    // Communes déjà chargées : affichées si zoom suffisant ou si c'est le département choisi
+    Object.keys(etat.communesChargees).forEach(function (d) {
+      var g = etat.communesChargees[d];
+      if (!g || g === true) return;
+      var montrer = zoomOk || d === etat.selection;
+      if (montrer && !etat.calqueCommunes.hasLayer(g)) etat.calqueCommunes.addLayer(g);
+      if (!montrer && etat.calqueCommunes.hasLayer(g)) etat.calqueCommunes.removeLayer(g);
+    });
+    voulus.forEach(function (d) {
       if (etat.communesChargees[d]) return;
-      etat.communesChargees[d] = true;
+      etat.communesChargees[d] = true;                                 // chargement en cours
       Promise.all([CVF.fichier("contours/" + d + ".geojson"), CVF.fichier("communes/" + d + ".json")]).then(function (res) {
         var geo = res[0], noms = res[1].communes;
-        L.geoJSON(geo, {
+        var g = L.geoJSON(geo, {
+          pane: "calqueCommunes",
           style: { color: "#1f2a2e", weight: 0, opacity: 0, fill: true, fillOpacity: 0 },
           onEachFeature: function (f, couche) {
             var c = noms[f.properties.code] || {};
@@ -278,7 +298,9 @@
               click: function (e) { L.DomEvent.stopPropagation(e); if (!etat.itineraire) choisirVille(f.properties.code); }
             });
           }
-        }).addTo(etat.calqueCommunes);
+        });
+        etat.communesChargees[d] = g;
+        majCommunes();                                                 // l'affiche si elle est toujours utile
       }).catch(function () { delete etat.communesChargees[d]; });
     });
   }
