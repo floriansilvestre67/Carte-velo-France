@@ -124,6 +124,10 @@
 
     carte.createPane("calqueCyclOSM");
     carte.getPane("calqueCyclOSM").style.zIndex = 450;
+    // Points cliquables (stations de vélos en libre-service, stationnement) : au-dessus des communes
+    // cliquables (405), sinon le clic sur une station sélectionnerait la commune en dessous
+    carte.createPane("calquePoints");
+    carte.getPane("calquePoints").style.zIndex = 420;
     // Pistes CyclOSM : le serveur (bénévole) freine quand on lui demande trop d'images d'un coup.
     // On ne charge donc les images qu'une fois le déplacement terminé (pas pendant l'animation de zoom),
     // on garde peu d'images hors écran, et on réessaie une fois une image qui n'arrive pas.
@@ -189,7 +193,7 @@
       }).then(function (donnees) {
         var g = groupe("cluster-vls", 50);
         g.addLayers(donnees.stations.map(function (s) {
-          var m = L.circleMarker([s[0], s[1]], { radius: 6, color: "#ffffff", weight: 1.5, fillColor: "#0e7c5a", fillOpacity: 1 });
+          var m = L.circleMarker([s[0], s[1]], { pane: "calquePoints", radius: 6, color: "#ffffff", weight: 1.5, fillColor: "#0e7c5a", fillOpacity: 1 });
           var velos = s[3] == null ? "disponibilité inconnue" : s[3] + (s[3] > 1 ? " vélos disponibles" : " vélo disponible");
           if (s[5] === 1) m.setStyle({ fillColor: "#ffffff", color: "#0e7c5a", weight: 2 });
           m.bindPopup("<strong>" + echapper(s[2] || "Station") + "</strong><br>" +
@@ -251,8 +255,8 @@
             var acc = nomValeur(f, "accroche", p[ia]);
             var secu = acc === "cadre" || acc === "cadre et roue";
             var m = L.circleMarker([p[0], p[1]], secu
-              ? { radius: 6, color: "#ffffff", weight: 1.5, fillColor: "#1f2a2e", fillOpacity: 1 }
-              : { radius: 5, color: "#1f2a2e", weight: 1.5, fillColor: "#ffffff", fillOpacity: 1 });
+              ? { pane: "calquePoints", radius: 6, color: "#ffffff", weight: 1.5, fillColor: "#1f2a2e", fillOpacity: 1 }
+              : { pane: "calquePoints", radius: 5, color: "#1f2a2e", weight: 1.5, fillColor: "#ffffff", fillOpacity: 1 });
             m.bindPopup(function () { return popupStationnement(f, p); });
             return m;
           }));

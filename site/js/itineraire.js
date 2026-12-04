@@ -722,13 +722,13 @@
         var ic = stat.champs.indexOf("capacite");
         parking = stat.points.filter(function (p) { return distance([r.b.lat, r.b.lon], [p[0], p[1]]) <= RAYON_STATIONNEMENT; });
         parking.forEach(function (p) {
-          marques.push(L.circleMarker([p[0], p[1]], { radius: 4, color: "#1f2a2e", weight: 1.5, fillColor: "#ffffff", fillOpacity: 1 })
+          marques.push(L.circleMarker([p[0], p[1]], { pane: "calquePoints", radius: 4, color: "#1f2a2e", weight: 1.5, fillColor: "#ffffff", fillOpacity: 1 })
             .bindPopup("Stationnement vélo" + (ic >= 0 && p[ic] != null ? " : " + p[ic] + " place" + (p[ic] > 1 ? "s" : "") : "")));
         });
         var places = ic >= 0 ? parking.reduce(function (s, p) { return s + (Number(p[ic]) || 0); }, 0) : null;
       }
       (vA || []).concat(vB || []).forEach(function (s) {
-        marques.push(L.circleMarker([s[0], s[1]], { radius: 5, color: "#ffffff", weight: 1.5, fillColor: "#0e7c5a", fillOpacity: 1 })
+        marques.push(L.circleMarker([s[0], s[1]], { pane: "calquePoints", radius: 5, color: "#ffffff", weight: 1.5, fillColor: "#0e7c5a", fillOpacity: 1 })
           .bindPopup("<strong>" + echapper(s[2] || "Station") + "</strong><br>" +
             (s[3] == null ? "disponibilité inconnue" : s[3] + (s[3] > 1 ? " vélos disponibles" : " vélo disponible")) +
             '<div class="actions-station"></div>'));
