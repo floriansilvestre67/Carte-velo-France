@@ -97,3 +97,14 @@ def test_recalcul_hebdomadaire_et_reprise(monde, monkeypatch):
     assert meta["sources"]["poi"]["statut"] == "reprise"        # recalcul forcé mais source en panne
     assert (s3 / "poi" / "63.json").exists()
 
+
+
+def test_articles_wikipedia(res):
+    meta, sortie = res
+    lieux = []
+    for f in (sortie / "poi").glob("*.json"):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        lieux += [dict(zip(d["champs"], p)) for p in d["points"]]
+    par_nom = {l["nom"]: l["wikipedia"] for l in lieux}
+    assert par_nom.get("Musée des Confluences") == "https://fr.wikipedia.org/wiki/Mus%C3%A9e_des_Confluences"
+    assert all(w == "" or w.startswith("https://fr.wikipedia.org/") for w in par_nom.values())

@@ -212,6 +212,12 @@ def poi_fictifs(d: Path, urls: dict) -> None:
     urls[poi.URL_WIKIDATA] = ecrire(d, "wikidata.json", {"results": {"bindings": [
         {"ref": {"value": "PA001"}, "s": {"value": "12"}},
         {"ref": {"value": "PA002"}, "s": {"value": "2"}}]}})
+    # Articles Wikipédia : l'église (Mérimée PA001) et le musée des Confluences (Muséofile M2)
+    urls[poi.URL_ARTICLES_MERIMEE] = ecrire(d, "articles-mh.json", {"results": {"bindings": [
+        {"ref": {"value": "PA001"}, "article": {"value": "https://fr.wikipedia.org/wiki/%C3%89glise_test"}}]}})
+    urls[poi.URL_ARTICLES_MUSEOFILE] = ecrire(d, "articles-musees.json", {"results": {"bindings": [
+        {"ref": {"value": "M2"}, "article": {"value": "https://fr.wikipedia.org/wiki/Mus%C3%A9e_des_Confluences"}},
+        {"ref": {"value": "M9"}, "article": {"value": "https://en.wikipedia.org/wiki/Autre"}}]}})
 
 
 def liste_communes():

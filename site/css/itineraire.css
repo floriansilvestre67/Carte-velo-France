@@ -100,6 +100,8 @@
 }
 .menu-partager button:hover, .menu-partager a:hover, .bouton-secondaire:hover { background: #eaf5f0; }
 .menu-partager a { display: block; text-decoration: none; }
+.partager summary svg { width: 15px; height: 15px; margin-left: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.note-google { margin: 0 0 2px; font-size: 0.8rem; color: var(--encre-douce); }
 .lien-modifier { display: none; }
 .detail-itineraire table { width: 100%; }
 .choix-etapes {
@@ -176,6 +178,15 @@
   color: var(--encre); font-size: 1.2rem; line-height: 1; cursor: pointer;
 }
 .station-choisie button:hover { background: #d3ebe0; }
+.lieu-ajoute { background: #fff1e8; color: #b4461a; }
+.lieu-ajoute .num-etape { margin-right: 2px; }
+.actions-lieu { margin-top: 8px; }
+.actions-lieu:empty { display: none; }
+.actions-lieu button {
+  width: 100%; font: inherit; font-size: 0.85rem; font-weight: 700; padding: 7px 10px; border-radius: 8px; cursor: pointer;
+  border: 0; background: #eb6834; color: #ffffff;
+}
+.actions-lieu button:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
 .actions-station { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .actions-station:empty { display: none; }
 .actions-station button {

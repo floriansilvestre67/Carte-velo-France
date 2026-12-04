@@ -115,6 +115,9 @@
       ? { paddingTopLeft: [16, 70], paddingBottomRight: [Math.min(150, t.x * 0.38), Math.round(t.y * 0.45)] }   // à droite : boutons des calques
       : { paddingTopLeft: [Math.min(380, t.x * 0.4), 40], paddingBottomRight: [70, 40] };
     o.maxZoom = zoomMax;
+    // À l'ouverture de la page, la carte peut être en train de zoomer sur la France : la fin de cette
+    // animation écraserait notre cadrage (position, adresse, ville), on attend donc qu'elle se termine.
+    if (carte._animatingZoom) { carte.once("zoomend", function () { centrerSur(bornes, zoomMax); }); return; }
     if (document.hidden) carte.fitBounds(bornes, L.extend(o, { animate: false }));
     else carte.flyToBounds(bornes, L.extend(o, { duration: 0.6 }));
   }
@@ -267,6 +270,26 @@
 
   // ---------------------------------------------------------------- adresse ou position venue de l'accueil
 
+  /* « Ma localisation » choisie dans la recherche : point « Vous êtes ici », zoom, fiche de la commune */
+  function allerAMaPosition() {
+    var echec = function (t) {
+      if (recherche) recherche.afficher("");
+      if (CVF.page.annoncer) CVF.page.annoncer(t);
+    };
+    if (!navigator.geolocation) { echec("Votre navigateur ne permet pas la localisation."); return; }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var lat = Math.round(p.coords.latitude * 1e5) / 1e5, lon = Math.round(p.coords.longitude * 1e5) / 1e5;
+      if (etat.ville) choisirVille(null, true);
+      placerLieu({ lat: lat, lon: lon, ici: true, nom: "Vous êtes ici", ville: null });
+      communeDuPoint(lat, lon).then(function (code) {
+        if (code && etat.lieu) { etat.lieu.ville = code; choisirVille(code, false, true); }
+      });
+    }, function (e) {
+      echec(e && e.code === 1 ? "Localisation refusée : autorisez-la dans les réglages du navigateur."
+        : "Position introuvable pour le moment.");
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+
   function lireCoordonnees(t) {
     var m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(t || "");
     return m ? { lat: Number(m[1]), lon: Number(m[2]) } : null;
@@ -413,9 +436,11 @@
                                         surChangement: majAdresse });
     // Recherche : communes et départements (nom ou numéro)
     recherche = RechercheVille.attacher($("recherche-ville"), $("suggestions-ville"), function (v) {
-      if (v.type === "departement") choisirDepartement(v.code, true);
+      if (v.type === "position") allerAMaPosition();
+      else if (v.type === "departement") choisirDepartement(v.code, true);
       else choisirVille(v.entiere || v.code);
-    }, { departements: function () { return proprietes().map(function (p) { return { code: p.code, nom: p.nom }; }); } });
+    }, { departements: function () { return proprietes().map(function (p) { return { code: p.code, nom: p.nom }; }); },
+         maPosition: true });
     carte.on("moveend", majCommunes);
     carte.on("popupopen", placerPopupHorsFiche);
     // Pendant qu'une pop-up est ouverte, les infobulles de survol (département, commune) sont masquées

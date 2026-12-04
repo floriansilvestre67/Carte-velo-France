@@ -163,7 +163,8 @@
 
     function groupe(classeCss, rayon, sansRegroupementA, attribution) {
       return L.markerClusterGroup({
-        chunkedLoading: true, showCoverageOnHover: false, maxClusterRadius: rayon,
+        // Ajout des points par petits paquets (50 ms), pour que la page reste réactive pendant le chargement
+        chunkedLoading: true, chunkInterval: 50, chunkDelay: 16, showCoverageOnHover: false, maxClusterRadius: rayon,
         disableClusteringAtZoom: sansRegroupementA, attribution: attribution,
         iconCreateFunction: function (c) {
           var n = c.getChildCount(), taille = n < 100 ? 32 : n < 1000 ? 40 : 48;
@@ -191,7 +192,11 @@
         if (!r.ok) throw new Error(r.status);
         return r.json();
       }).then(function (donnees) {
+        // Le regroupement est placé sur la carte AVANT d'y ajouter les ~40 000 stations : sinon la bibliothèque
+        // les traite d'un seul bloc (la page se figeait plus de 2 secondes) au lieu de les répartir par paquets.
         var g = groupe("cluster-vls", 50);
+        couches.vls = g;
+        if (actifs.vls) carte.addLayer(g);
         g.addLayers(donnees.stations.map(function (s) {
           var m = L.circleMarker([s[0], s[1]], { pane: "calquePoints", radius: 6, color: "#ffffff", weight: 1.5, fillColor: "#0e7c5a", fillOpacity: 1 });
           var velos = s[3] == null ? "disponibilité inconnue" : s[3] + (s[3] > 1 ? " vélos disponibles" : " vélo disponible");
@@ -202,8 +207,6 @@
             '<div class="actions-station"></div>');                 // boutons d'itinéraire (js/itineraire.js)
           return m;
         }));
-        couches.vls = g;
-        if (actifs.vls) carte.addLayer(g);
         indiquer("vls", "");
       }).catch(function () {
         indiquer("vls", "indisponible pour le moment");
@@ -273,11 +276,19 @@
 
     function popupPoi(f, p) {
       var k = {}; f.champs.forEach(function (c, i) { k[c] = p[i]; });
-      var lien = k.lien && /^https?:\/\//.test(k.lien) ? '<br><a href="' + echapper(k.lien) + '" target="_blank" rel="noopener">En savoir plus</a>' : "";
+      // « En savoir plus » : l'article Wikipédia du lieu quand Wikidata le connaît ; sinon, pour les fiches
+      // DATAtourisme (peu parlantes), une recherche Wikipédia sur son nom ; sinon la fiche officielle.
+      var url = k.wikipedia || (f.sources[k.source] === "DATAtourisme" || !/^https?:\/\//.test(k.lien || "")
+        ? "https://fr.wikipedia.org/w/index.php?search=" + encodeURIComponent(k.nom) : k.lien);
+      var texte = k.wikipedia ? "En savoir plus sur Wikipédia" : /wikipedia\.org\/w\/index/.test(url) ? "Chercher sur Wikipédia" : "En savoir plus";
+      var lien = '<br><a href="' + echapper(url) + '" target="_blank" rel="noopener">' + texte + "</a>";
       return "<strong>" + echapper(k.nom) + "</strong><br>" + echapper(f.categories[k.categorie]) +
         (k.statut ? ", " + echapper(k.statut) : "") +
         (k.description ? '<br><span class="desc-poi">' + echapper(k.description) + "</span>" : "") + lien +
-        "<br><small>Source : " + echapper(f.sources[k.source]) + "</small>";
+        "<br><small>Source : " + echapper(f.sources[k.source]) + "</small>" +
+        // boutons d'itinéraire (js/itineraire.js) : catégorie et statut pour en faire une étape
+        '<div class="actions-lieu" data-categorie="' + echapper(f.categories[k.categorie]) + '" data-statut="' +
+        echapper(k.statut || "") + '"></div>';
     }
 
     function calquePoi() {
