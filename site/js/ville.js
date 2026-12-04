@@ -140,8 +140,10 @@
         li.setAttribute("aria-selected", i === actif ? "true" : "false");
         var nom = document.createElement("span"); nom.className = "nom"; nom.textContent = v.nom;
         var info = document.createElement("span"); info.className = "info";
+        if (v.type === "position") li.className = "sugg-ma-position";
         info.textContent = v.type === "departement" ? "Département " + v.code
           : v.type === "adresse" ? "Adresse"
+          : v.type === "position" ? "Votre position actuelle"
           : (v.codesPostaux ? v.codesPostaux.split(" ").slice(0, 3).join(", ") : v.code) +
             (v.population ? ", " + new Intl.NumberFormat("fr-FR").format(v.population) + " hab." : "");
         li.appendChild(nom); li.appendChild(info);
@@ -162,14 +164,25 @@
       surChoix(v);
     }
 
-    champ.addEventListener("focus", function () { index().catch(function () {}); });
+    // option maPosition : « Ma localisation » proposée en premier (champ vide, ou texte « ma… »)
+    var POSITION = { type: "position", nom: "Ma localisation" };
+    var avecPosition = function (texte) {
+      return options.maPosition && (!texte.trim() || /^m(a( |$| l| p)|oi)/i.test(normaliser(texte))) ? [POSITION] : [];
+    };
+    champ.addEventListener("focus", function () {
+      index().catch(function () {});
+      if (options.maPosition && !champ.value.trim()) { resultats = [POSITION]; actif = -1; dessiner(); }
+    });
     champ.addEventListener("input", function () {
       var texte = champ.value;
-      if (normaliser(texte).length < 2) { fermer(); return; }
+      if (normaliser(texte).length < 2) {
+        if (avecPosition(texte).length) { resultats = avecPosition(texte); actif = -1; dessiner(); } else fermer();
+        return;
+      }
       index().then(function (l) {
         if (champ.value !== texte) return;      // l'utilisateur a continué à taper
         var deps = options.departements ? rechercherDepartements(options.departements(), texte, 3) : [];
-        resultats = deps.concat(rechercher(l, texte, (options.adresses ? 5 : 8) - deps.length));
+        resultats = avecPosition(texte).concat(deps, rechercher(l, texte, (options.adresses ? 5 : 8) - deps.length));
         actif = resultats.length ? 0 : -1;
         if (options.adresses && ressembleAdresse(texte)) {
           // Adresses : demandées après une courte pause de frappe, ajoutées sous les communes

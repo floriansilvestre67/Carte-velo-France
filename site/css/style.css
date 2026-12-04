@@ -352,3 +352,6 @@ input[type="search"] {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* « Ma localisation » dans la recherche de la carte */
+.suggestions li.sugg-ma-position .nom { color: #1a73e8; font-weight: 700; }

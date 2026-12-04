@@ -42,13 +42,17 @@ from pathlib import Path
 
 from sources.communes import departement_du_code
 
-VERSION = 5  # à augmenter quand la sélection change : force le recalcul sans attendre la semaine
+VERSION = 6  # à augmenter quand la sélection change : force le recalcul sans attendre la semaine
 ID_JARDINS = "liste-des-jardins-remarquables"     # identifiant lisible du jeu sur data.gouv.fr
 
 # Notoriété des monuments : nombre de pages Wikimedia de l'élément Wikidata qui porte la référence Mérimée
 URL_WIKIDATA = ("https://query.wikidata.org/sparql?format=json&query="
                 "SELECT%20%3Fref%20(MAX(%3Fn)%20AS%20%3Fs)%20WHERE%20%7B%20%3Fi%20wdt%3AP380%20%3Fref%20%3B%20"
                 "wikibase%3Asitelinks%20%3Fn%20.%20%7D%20GROUP%20BY%20%3Fref")
+# Article Wikipédia en français des monuments (référence Mérimée, P380) et des musées (Muséofile, P539),
+# pour le lien « En savoir plus » des fiches
+URL_ARTICLES_MERIMEE = "https://query.wikidata.org/sparql?format=json&query=SELECT%20%3Fref%20%3Farticle%20WHERE%20%7B%20%3Fi%20wdt%3AP380%20%3Fref%20.%20%3Farticle%20schema%3Aabout%20%3Fi%20%3B%20schema%3AisPartOf%20%3Chttps%3A%2F%2Ffr.wikipedia.org%2F%3E%20.%20%7D"
+URL_ARTICLES_MUSEOFILE = "https://query.wikidata.org/sparql?format=json&query=SELECT%20%3Fref%20%3Farticle%20WHERE%20%7B%20%3Fi%20wdt%3AP539%20%3Fref%20.%20%3Farticle%20schema%3Aabout%20%3Fi%20%3B%20schema%3AisPartOf%20%3Chttps%3A%2F%2Ffr.wikipedia.org%2F%3E%20.%20%7D"
 SEUIL_NOTORIETE = 5
 LONGUEUR_DESCRIPTION = 80       # une « vraie » description : au moins 80 caractères
 ID_DATATOURISME = "5b598be088ee387c0c353714"
@@ -258,7 +262,7 @@ def lire_museofile(chemin: Path, placeur: Placeur, stats: dict) -> list[dict]:
             url = "https://" + url
         lieux.append({"lat": pos[0], "lon": pos[1], "nom": nom, "cat": C_MUSEE, "dep": dep, "com": com,
                       "src": "Muséofile", "lien": url, "desc": _court(l.get("atout") or l.get("themes")),
-                      "statut": "musée de France"})
+                      "statut": "musée de France", "museofile": (l.get("identifiant") or "").strip().upper()})
     return lieux
 
 
@@ -300,12 +304,14 @@ def dedoublonner(datatourisme: list[dict], officiels: list[dict], stats: dict) -
             if o["cat"] == C_MH and double["cat"] == C_PATRIMOINE:
                 double["cat"] = C_MH
             double.setdefault("autre_lien", o["lien"])
+            if o.get("museofile"):
+                double.setdefault("museofile", o["museofile"])
         else:
             gardes.append(o)
     return datatourisme + gardes
 
 
-CHAMPS = ["lat", "lon", "nom", "categorie", "commune", "source", "lien", "description", "statut"]
+CHAMPS = ["lat", "lon", "nom", "categorie", "commune", "source", "lien", "description", "statut", "wikipedia"]
 SOURCES = ["DATAtourisme", "Mérimée", "Muséofile", "Jardins remarquables"]
 STATUT_JARDIN = "jardin remarquable"
 
@@ -351,6 +357,29 @@ def notoriete_wikidata(client) -> dict[str, int]:
     if not res:
         raise ValueError("réponse Wikidata vide")
     return res
+
+
+def articles_wikipedia(client) -> dict[tuple[str, str], str]:
+    """{("merimee"|"museofile", référence): URL de l'article Wikipédia en français}."""
+    res = {}
+    for nom, url in (("merimee", URL_ARTICLES_MERIMEE), ("museofile", URL_ARTICLES_MUSEOFILE)):
+        rep = client.get_json(url, delai=180)
+        for b in (rep.get("results") or {}).get("bindings") or []:
+            ref = ((b.get("ref") or {}).get("value") or "").strip().upper()
+            art = ((b.get("article") or {}).get("value") or "").strip()
+            if ref and art.startswith("https://fr.wikipedia.org/"):
+                res.setdefault((nom, ref), art)
+    return res
+
+
+def article_du_lieu(p: dict, articles: dict) -> str:
+    ref = reference_merimee(p)
+    if ref and ("merimee", ref) in articles:
+        return articles[("merimee", ref)]
+    mus = (p.get("museofile") or "").upper()
+    if mus and ("museofile", mus) in articles:
+        return articles[("museofile", mus)]
+    return ""
 
 
 def reference_merimee(p: dict) -> str | None:
@@ -422,11 +451,17 @@ def calculer(client, travail: Path, codes_valides: set[str], localisateur_dep, l
         notoriete = None
         erreurs.append(f"wikidata : {e} (repli : monuments classés décrits par un office de tourisme)")
     tous = selectionner(tous, notoriete, stats)
+    try:
+        articles = articles_wikipedia(client)
+        stats["articles_wikipedia"] = len(articles)
+    except Exception as e:                         # sans Wikidata : la fiche proposera une recherche Wikipédia
+        articles = {}
+        erreurs.append(f"articles Wikipédia : {e}")
     par_dep: dict[str, list] = {}
     for p in tous:
         par_dep.setdefault(p["dep"], []).append([
             round(p["lat"], 5), round(p["lon"], 5), p["nom"], p["cat"], p["com"] or "",
-            SOURCES.index(p["src"]), p["lien"], p["desc"], p["statut"]])
+            SOURCES.index(p["src"]), p["lien"], p["desc"], p["statut"], article_du_lieu(p, articles)])
     comptes = Counter(CATEGORIES[p["cat"]] for p in tous)
     if not tous:
         raise ValueError("Aucun point d'intérêt retenu")
