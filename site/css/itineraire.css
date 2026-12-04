@@ -163,3 +163,29 @@
   }
   .message-carte { bottom: auto; top: 64px; }
 }
+
+/* Stations de vélos en libre-service dans l'itinéraire */
+.stations-choisies { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.station-choisie {
+  display: flex; align-items: center; gap: 7px; padding: 6px 6px 6px 10px; border-radius: 8px;
+  background: #eaf5f0; color: var(--vert-fonce); font-size: 0.85rem; font-weight: 700;
+}
+.station-choisie svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.station-choisie button {
+  margin-left: auto; width: 28px; height: 28px; flex: none; border: 0; border-radius: 50%; background: transparent;
+  color: var(--encre); font-size: 1.2rem; line-height: 1; cursor: pointer;
+}
+.station-choisie button:hover { background: #d3ebe0; }
+.actions-station { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.actions-station:empty { display: none; }
+.actions-station button {
+  font: inherit; font-size: 0.85rem; font-weight: 700; padding: 7px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--vert-fonce); background: #ffffff; color: var(--vert-fonce); text-align: center;
+}
+.actions-station button:first-child { background: var(--vert-fonce); color: #ffffff; }
+.actions-station button:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+.repere-station span {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #ffffff;
+  background: #0e7c5a; box-shadow: 0 1px 4px rgba(31, 42, 46, 0.4);
+}
+.repere-station svg { width: 18px; height: 18px; fill: none; stroke: #ffffff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
