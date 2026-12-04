@@ -330,7 +330,8 @@
 
   var etat = { depart: null, arrivee: null, mode: "sur", detour: "petit", types: TYPES_LIEUX.map(function (t) { return t.nom; }),
                resultat: null, direct: null, etapes: [], candidats: [], couche: null, marqueurs: null, autour: null,
-               detailOuvert: false, calcul: 0 };
+               detailOuvert: false, calcul: 0,
+               prise: null, depot: null };   // stations de vélos en libre-service : où l'on prend / dépose le vélo
 
   function construirePanneau() {
     var main = document.querySelector(".accueil");
@@ -359,6 +360,7 @@
             '<input type="text" id="it-arrivee" placeholder="ex. Gare de Strasbourg" autocomplete="off" spellcheck="false">' +
             '<ul id="it-arrivee-liste" class="suggestions" role="listbox" hidden></ul></div>' +
         "</div>" +
+        '<div class="stations-choisies" id="it-stations" hidden></div>' +
         '<fieldset class="choix-mode"><legend class="visuellement-cache">Type de trajet</legend>' +
           Object.keys(MODES).map(function (m) {
             return '<label><input type="radio" name="it-mode" value="' + m + '"' + (m === "sur" ? " checked" : "") + "><span>" + MODES[m].libelle + "</span></label>";
@@ -401,6 +403,7 @@
     $("bouton-itineraire").setAttribute("aria-expanded", "false");
     effacerTrace();
     etat.resultat = null;
+    etat.prise = etat.depot = null; majStations();
     $("it-resultat").hidden = true;
     $("panneau-itineraire").classList.remove("a-resultat", "deplie");
     CVF.page.modeItineraire(false);
@@ -429,7 +432,8 @@
                        iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14] });
   }
 
-  function dessiner(trajet, depart, arrivee, etapes) {
+  function dessiner(r) {
+    var trajet = r.trajet, etapes = r.etapes;
     effacerTrace();
     // Bande verte large, dessinée SOUS les pistes CyclOSM : quand l'itinéraire emprunte une piste,
     // le trait de la piste reste visible au milieu de la bande (les deux informations restent lisibles).
@@ -439,21 +443,31 @@
       carte.getPane("calqueItineraire").style.pointerEvents = "none";
     }
     var opts = { pane: "calqueItineraire", interactive: false, lineCap: "round", lineJoin: "round" };
-    etat.couche = L.layerGroup([
-      L.polyline(trajet.ligne, L.extend({ color: "#0a5a42", weight: 14, opacity: 0.9 }, opts)),
-      L.polyline(trajet.ligne, L.extend({ color: "#bfe6d2", weight: 8, opacity: 1 }, opts))
-    ]).addTo(carte);
-    var m = [L.marker([depart.lat, depart.lon], { icon: icone("A", "repere-depart"), title: "Départ", keyboard: false }),
-             L.marker([arrivee.lat, arrivee.lon], { icon: icone("B", "repere-arrivee"), title: "Arrivée", keyboard: false })];
-    etapes.forEach(function (l, i) {
-      var mk = L.marker([l.lat, l.lon], { icon: icone(String(i + 1), "repere-etape"), title: l.nom });
-      mk.bindPopup("<strong>" + echapper(l.nom) + "</strong><br>" + echapper(l.categorie) + (l.statut ? ", " + echapper(l.statut) : "") +
-        (l.description ? '<br><span class="desc-poi">' + echapper(l.description) + "</span>" : "") +
-        (l.lien && /^https?:\/\//.test(l.lien) ? '<br><a href="' + echapper(l.lien) + '" target="_blank" rel="noopener">En savoir plus</a>' : ""));
-      m.push(mk);
+    var traits = [], lignes = [];
+    if (trajet) {
+      traits.push(L.polyline(trajet.ligne, L.extend({ color: "#0a5a42", weight: 14, opacity: 0.9 }, opts)),
+                  L.polyline(trajet.ligne, L.extend({ color: "#bfe6d2", weight: 8, opacity: 1 }, opts)));
+      lignes = lignes.concat(trajet.ligne);
+    }
+    // Parties à pied : pointillés sombres sur un liseré blanc
+    (r.pieds || []).forEach(function (p) {
+      traits.push(L.polyline(p.trajet.ligne, L.extend({ color: "#ffffff", weight: 8, opacity: 0.9 }, opts)),
+                  L.polyline(p.trajet.ligne, L.extend({ color: "#1f2a2e", weight: 5, opacity: 1, dashArray: "0.1 10" }, opts)));
+      lignes = lignes.concat(p.trajet.ligne);
+    });
+    etat.couche = L.layerGroup(traits).addTo(carte);
+    var m = [L.marker([r.a.lat, r.a.lon], { icon: icone("A", "repere-depart"), title: "Départ", keyboard: false })];
+    if (!r.seulementAPied) m.push(L.marker([r.b.lat, r.b.lon], { icon: icone("B", "repere-arrivee"), title: "Arrivée", keyboard: false }));
+    [[r.prise, "Prendre un vélo ici"], [r.depot, "Déposer le vélo ici"]].forEach(function (x) {
+      if (!x[0]) return;
+      m.push(L.marker([x[0].lat, x[0].lon], { icon: L.divIcon({ className: "repere-itineraire repere-station",
+        html: '<span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="13" r="3.2"/><circle cx="15" cy="13" r="3.2"/>' +
+              '<path d="M5 13l3.5-6h4L15 13M8.5 7L10 13h2"/></svg></span>', iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -15] }),
+        title: x[1] + " : " + x[0].nom, keyboard: false, zIndexOffset: 500 })
+        .bindPopup("<strong>" + echapper(x[0].nom) + "</strong><br>" + x[1] + '<div class="actions-station"></div>'));
     });
     etat.marqueurs = L.layerGroup(m).addTo(carte);
-    var bornes = L.latLngBounds(trajet.ligne);
+    var bornes = L.latLngBounds(lignes);
     var panneau = $("panneau-itineraire").getBoundingClientRect(), zone = $("carte").getBoundingClientRect();
     var telephone = window.matchMedia("(max-width: 700px)").matches;
     var o = telephone
@@ -465,43 +479,78 @@
     else carte.fitBounds(bornes, o);
   }
 
+  var PROFIL_PIED = "hiking-mountain";        // profil piéton de BRouter (environ 5 km/h)
+
+  /* Partie à pied entre deux points (vers ou depuis une station de vélos en libre-service) */
+  function marcher(de, vers) {
+    if (distance([de.lat, de.lon], [vers.lat, vers.lon]) < 25) return Promise.resolve(null);
+    return appelerBRouter([de, vers], PROFIL_PIED).then(function (t) { return { de: de, vers: vers, trajet: t }; });
+  }
+
+  /* Partie à vélo, selon le type de trajet choisi */
+  function pedaler(a, b, etapesImposees) {
+    var mode = etat.mode, profil = MODES[mode].profil;
+    if (mode !== "touristique") {
+      return appelerBRouter([a, b], profil).then(function (t) { return { trajet: t, etapes: [] }; });
+    }
+    // Touristique : trajet direct, lieux proches, puis trajet par les étapes retenues
+    var cle = [a.lat, a.lon, b.lat, b.lon].join();
+    var direct = etat.direct && etat.direct.cle === cle ? Promise.resolve(etat.direct.trajet)
+      : appelerBRouter([a, b], profil).then(function (t) { etat.direct = { cle: cle, trajet: t }; return t; });
+    return direct.then(function (dt) {
+      var choix = etapesImposees
+        ? Promise.resolve({ etapes: etapesImposees, candidats: etat.candidats, limite: etat.limite })
+        : lieuxProches(dt, etat.types).then(function (r) {
+            return { etapes: choisirEtapes(r.lieux, dt, DETOURS[etat.detour].part), candidats: r.lieux, limite: r.limite };
+          });
+      return choix.then(function (c) {
+        etat.candidats = c.candidats; etat.limite = c.limite;
+        if (!c.etapes.length) return { trajet: dt, etapes: [], direct: dt, sansEtape: !etapesImposees };
+        return passerPar(a, b, c.etapes, dt, profil, !etapesImposees);
+      });
+    });
+  }
+
+  /* Trajet complet : [à pied jusqu'à la station où l'on prend le vélo] → à vélo → [à pied depuis la station
+     où on le dépose]. Sans arrivée mais avec une station choisie : simplement à pied jusqu'à la station. */
   function calculer(etapesImposees) {
     erreur("");
     var depart = etat.depart, arrivee = etat.arrivee;
-    if (!depart || !arrivee) {
+    var seulementAPied = !!etat.prise && !arrivee && !etat.depot;
+    if (!depart || (!arrivee && !seulementAPied)) {
       erreur(!depart && !arrivee ? "Indiquez un départ et une arrivée, choisis dans la liste proposée."
         : !depart ? "Choisissez un départ dans la liste proposée." : "Choisissez une arrivée dans la liste proposée.");
+      (!depart ? $("it-depart") : $("it-arrivee")).focus();
       return;
     }
     var n = ++etat.calcul, bouton = $("it-calculer");
     bouton.disabled = true; bouton.textContent = "Calcul en cours…";
     var fin = function () { if (n === etat.calcul) { bouton.disabled = false; bouton.textContent = "Calculer"; } };
-    Promise.all([pointsAPartir(depart), pointsAPartir(arrivee)]).then(function (pts) {
-      var a = pts[0], b = pts[1];
-      if (distance([a.lat, a.lon], [b.lat, b.lon]) < 30) throw new Error("Le départ et l'arrivée sont au même endroit.");
-      var mode = etat.mode, profil = MODES[mode].profil;
-      if (mode !== "touristique") {
-        return appelerBRouter([a, b], profil).then(function (t) { return { trajet: t, a: a, b: b, etapes: [] }; });
-      }
-      // Touristique : trajet direct, lieux proches, puis trajet par les étapes retenues
-      var direct = etat.direct && etat.direct.cle === [a.lat, a.lon, b.lat, b.lon].join() ? Promise.resolve(etat.direct.trajet)
-        : appelerBRouter([a, b], profil).then(function (t) { etat.direct = { cle: [a.lat, a.lon, b.lat, b.lon].join(), trajet: t }; return t; });
-      return direct.then(function (dt) {
-        var choix = etapesImposees
-          ? Promise.resolve({ etapes: etapesImposees, candidats: etat.candidats, limite: etat.limite })
-          : lieuxProches(dt, etat.types).then(function (r) {
-              return { etapes: choisirEtapes(r.lieux, dt, DETOURS[etat.detour].part), candidats: r.lieux, limite: r.limite };
-            });
-        return choix.then(function (c) {
-          etat.candidats = c.candidats; etat.limite = c.limite;
-          if (!c.etapes.length) return { trajet: dt, a: a, b: b, etapes: [], direct: dt, sansEtape: !etapesImposees };
-          return passerPar(a, b, c.etapes, dt, profil, !etapesImposees);
+    var prise = etat.prise, depot = etat.depot;
+    Promise.all([pointsAPartir(depart), arrivee ? pointsAPartir(arrivee) : Promise.resolve(null)]).then(function (pts) {
+      var A = pts[0], B = pts[1];
+      if (seulementAPied) {
+        return marcher(A, prise).then(function (p) {
+          if (!p) throw new Error("Vous êtes déjà à cette station.");
+          return { a: A, b: prise, trajet: null, etapes: [], pieds: [p], prise: prise, depot: null, seulementAPied: true };
         });
-      });
+      }
+      var a = prise || A, b = depot || B;
+      if (distance([a.lat, a.lon], [b.lat, b.lon]) < 30) {
+        throw new Error(prise || depot ? "La partie à vélo est trop courte : choisissez une autre station."
+          : "Le départ et l'arrivée sont au même endroit.");
+      }
+      return Promise.all([pedaler(a, b, etapesImposees), prise ? marcher(A, prise) : null, depot ? marcher(depot, B) : null])
+        .then(function (res) {
+          var r = res[0];
+          r.a = A; r.b = B; r.aVelo = a; r.bVelo = b; r.prise = prise; r.depot = depot;
+          r.pieds = [res[1], res[2]].filter(Boolean);
+          return r;
+        });
     }).then(function (r) {
       if (n !== etat.calcul) return;
       etat.resultat = r;
-      dessiner(r.trajet, r.a, r.b, r.etapes);
+      dessiner(r);
       afficherResultat(r);
       CVF.page.majAdresse();
       chargerAutour(r);
@@ -521,7 +570,7 @@
           var pire = liste.reduce(function (x, y) { return y.priorite > x.priorite || (y.priorite === x.priorite && y.ecart > x.ecart) ? y : x; });
           return essai(liste.filter(function (l) { return l !== pire; }), reste - 1);
         }
-        return { trajet: t, a: a, b: b, etapes: liste, direct: direct };
+        return { trajet: t, etapes: liste, direct: direct };
       });
     };
     return essai(etapes, 2);
@@ -529,12 +578,22 @@
 
   function afficherResultat(r) {
     var t = r.trajet, el = $("it-resultat");
-    var part = t.parType ? Math.round((t.parType.piste + t.parType.bande + t.parType.partagee) / t.totalTypes * 100) : null;
-    var html = '<p class="resume-itineraire"><strong>' + km(t.longueur) + "</strong>" +
-      (t.temps ? " · <strong>" + duree(t.temps) + "</strong>" : "") +
-      (part != null ? " · " + part + " % sur aménagements" : "") +
+    var pied = (r.pieds || []).reduce(function (s, p) { return { l: s.l + p.trajet.longueur, t: s.t + (p.trajet.temps || 0) }; }, { l: 0, t: 0 });
+    var total = (t ? t.longueur : 0) + pied.l, temps = (t ? t.temps || 0 : 0) + pied.t;
+    var part = t && t.parType ? Math.round((t.parType.piste + t.parType.bande + t.parType.partagee) / t.totalTypes * 100) : null;
+    var html = '<p class="resume-itineraire">' + (r.seulementAPied ? "À pied jusqu'à la station : " : "") +
+      "<strong>" + km(total) + "</strong>" +
+      (temps ? " · <strong>" + duree(temps) + "</strong>" : "") +
+      (part != null ? " · " + part + " %" + (pied.l ? " du trajet à vélo" : "") + " sur aménagements" : "") +
       '<button type="button" class="lien-modifier" id="it-modifier">Modifier le trajet</button></p>';
-    if (etat.mode === "touristique") {
+    if (r.seulementAPied) {
+      html += '<p class="note-itineraire">Pour continuer à vélo depuis cette station, choisissez une arrivée puis appuyez sur Calculer.</p>';
+    } else if (pied.l) {
+      html += '<p class="note-itineraire">dont ' + km(pied.l) + " à pied (" + duree(pied.t) + ")" +
+        (r.prise ? " jusqu'à la station « " + echapper(r.prise.nom) + " »" : "") +
+        (r.prise && r.depot ? " et" : "") + (r.depot ? " depuis la station « " + echapper(r.depot.nom) + " »" : "") + "</p>";
+    }
+    if (etat.mode === "touristique" && !r.seulementAPied) {
       if (!r.etapes.length && !r.sansEtape) {
         html += '<p class="note-itineraire">Aucune étape cochée : voici le trajet direct le plus sûr.</p>';
       } else if (r.sansEtape) {
@@ -552,9 +611,9 @@
       '<button type="button" class="bouton-details" id="it-details" aria-expanded="' + etat.detailOuvert + '" aria-controls="it-detail">' +
         "<span>" + (etat.detailOuvert ? "Moins de détails" : "Plus de détails") + '</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>' +
       '<a class="bouton-google" id="it-google" href="' + echapper(lienGoogleMaps(r)) + '" target="_blank" rel="noopener" ' +
-        'title="Google Maps recalcule son propre trajet à vélo, en passant par les mêmes étapes">Google Maps' +
+        'title="Google Maps recalcule son propre trajet' + (r.seulementAPied ? ' à pied' : r.pieds.length ? ' pour la partie à vélo' : ' à vélo, en passant par les mêmes étapes') + '">Google Maps' +
         '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H4v12h12v-4M11 3h6v6M17 3l-8 8"/></svg>' +
-        '<span class="visuellement-cache"> (ouvre le trajet à vélo dans un nouvel onglet)</span></a>' +
+        '<span class="visuellement-cache"> (ouvre le trajet dans un nouvel onglet)</span></a>' +
       '<details class="partager"><summary>Partager / Exporter</summary><div class="menu-partager">' +
         '<button type="button" id="it-copier">Copier le lien</button>' +
         '<button type="button" id="it-gpx">Télécharger le GPX</button></div></details>' +
@@ -622,14 +681,21 @@
 
   function dessinerDetail(r) {
     var t = r.trajet, html = "";
-    if (t.parType) {
+    if (r.pieds && r.pieds.length) {
+      html += '<h3 class="titre-section-ville">À pied</h3><table class="donnees-ville"><tbody>' + r.pieds.map(function (p) {
+        return '<tr><th scope="row">' + (p.vers === r.prise ? "Jusqu'à la station « " + echapper(r.prise.nom) + " »"
+          : "Depuis la station « " + echapper(r.depot.nom) + " »") + "</th><td>" + km(p.trajet.longueur) +
+          (p.trajet.temps ? ", " + duree(p.trajet.temps) : "") + "</td></tr>";
+      }).join("") + "</tbody></table>";
+    }
+    if (t && t.parType) {
       html += '<h3 class="titre-section-ville">Aménagements empruntés</h3><table class="donnees-ville"><tbody>' +
         ["piste", "bande", "partagee", "aucun"].map(function (k) {
           return '<tr><th scope="row">' + LIBELLES_TYPES[k] + "</th><td>" + km(t.parType[k]) + " (" +
             Math.round(t.parType[k] / t.totalTypes * 100) + " %)</td></tr>";
         }).join("") + "</tbody></table>";
     }
-    if (t.montee != null) html += '<p class="note-ville">Dénivelé positif : ' + nombre(Math.round(t.montee)) + " m.</p>";
+    if (t && t.montee != null) html += '<p class="note-ville">Dénivelé positif : ' + nombre(Math.round(t.montee)) + " m.</p>";
     html += '<h3 class="titre-section-ville">Autour du départ et de l\'arrivée</h3><div id="it-autour"><p class="indispo">Chargement…</p></div>';
     html += '<p class="note-ville">Itinéraire calculé par <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a> ' +
       "(données © les contributeurs d'OpenStreetMap). La durée est une estimation ; vérifiez toujours la signalisation sur place.</p>";
@@ -640,7 +706,7 @@
   /* Vélos en libre-service près du départ et de l'arrivée, stationnement près de l'arrivée */
   function chargerAutour(r) {
     etat.autourTexte = null;
-    var dB = departementDe(r.b.lat, r.b.lon);
+    var dB = r.depot || r.seulementAPied ? null : departementDe(r.b.lat, r.b.lon);   // stationnement : utile seulement si l'on garde le vélo
     Promise.all([
       CVF.fichier("stations.json").catch(function () { return null; }),
       dB ? CVF.fichier("stationnement/" + dB + ".json").catch(function () { return null; }) : Promise.resolve(null)
@@ -664,7 +730,8 @@
       (vA || []).concat(vB || []).forEach(function (s) {
         marques.push(L.circleMarker([s[0], s[1]], { radius: 5, color: "#ffffff", weight: 1.5, fillColor: "#0e7c5a", fillOpacity: 1 })
           .bindPopup("<strong>" + echapper(s[2] || "Station") + "</strong><br>" +
-            (s[3] == null ? "disponibilité inconnue" : s[3] + (s[3] > 1 ? " vélos disponibles" : " vélo disponible"))));
+            (s[3] == null ? "disponibilité inconnue" : s[3] + (s[3] > 1 ? " vélos disponibles" : " vélo disponible")) +
+            '<div class="actions-station"></div>'));
       });
       if (etat.autour) carte.removeLayer(etat.autour);
       etat.autour = L.layerGroup(marques).addTo(carte);
@@ -680,6 +747,93 @@
     });
   }
 
+  // ---------------------------------------------------------------- stations de vélos en libre-service
+
+  /* Rappel des stations choisies dans le panneau, avec une croix pour ne plus y passer */
+  function majStations() {
+    var el = $("it-stations");
+    if (!el) return;
+    var lignes = [[etat.prise, "prise", "Vélo pris à"], [etat.depot, "depot", "Vélo déposé à"]].filter(function (x) { return x[0]; });
+    el.hidden = !lignes.length;
+    el.innerHTML = lignes.map(function (x) {
+      return '<span class="station-choisie"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="13" r="3.2"/><circle cx="15" cy="13" r="3.2"/>' +
+        '<path d="M5 13l3.5-6h4L15 13M8.5 7L10 13h2"/></svg>' + x[2] + " « " + echapper(x[0].nom) + " »" +
+        '<button type="button" data-station="' + x[1] + '" aria-label="Ne plus passer par la station ' + echapper(x[0].nom) + '">×</button></span>';
+    }).join("");
+    el.querySelectorAll("button[data-station]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        etat[b.getAttribute("data-station")] = null;
+        etat.etapesManuelles = null; etat.direct = null;
+        majStations();
+        if (etat.resultat) calculer();
+      });
+    });
+  }
+
+  function memeStation(x, st) { return !!x && Math.abs(x.lat - st.lat) < 1e-5 && Math.abs(x.lon - st.lon) < 1e-5; }
+
+  /* Boutons dans la fiche d'une station : « Itinéraire jusqu'ici » (à pied, depuis votre position),
+     ou, quand un itinéraire est affiché, « Prendre un vélo ici » / « Déposer le vélo ici » :
+     le départ et l'arrivée restent les mêmes, seule une partie à pied s'ajoute. */
+  carte.on("popupopen", function (e) {
+    var contenu = e.popup.getContent();
+    if (typeof contenu !== "string" || contenu.indexOf('<div class="actions-station">') < 0) return;
+    var ll = e.popup.getLatLng(), m = /<strong>([\s\S]*?)<\/strong>/.exec(contenu);
+    var st = { lat: cinq(ll.lat), lon: cinq(ll.lng), nom: m ? m[1] : "Station" };     // nom déjà échappé dans la fiche
+    var itineraire = etat.resultat && !$("panneau-itineraire").hidden && !etat.resultat.seulementAPied;
+    var bouton = function (action, texte) {
+      return '<button type="button" data-action="' + action + '" data-lat="' + st.lat + '" data-lon="' + st.lon + '">' + texte + "</button>";
+    };
+    var boutons = memeStation(etat.prise, st) || memeStation(etat.depot, st) ? bouton("retirer", "Ne plus passer par cette station")
+      : itineraire ? bouton("prise", "Prendre un vélo ici") + bouton("depot", "Déposer le vélo ici")
+      : bouton("aller", "Itinéraire jusqu'ici (à pied)");
+    // Le contenu de la fiche est réécrit (et non complété après coup) : la carte peut le redessiner à tout moment
+    e.popup.setContent(contenu.replace(/<div class="actions-station">[\s\S]*$/, '<div class="actions-station">' + boutons + "</div>"));
+  });
+  // Clics sur ces boutons (écoutés en amont : les fiches de la carte bloquent la propagation des clics)
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".actions-station button[data-action]");
+    if (!b) return;
+    var popup = b.closest(".leaflet-popup-content");
+    var nom = popup && popup.querySelector("strong") ? popup.querySelector("strong").textContent.trim() : "Station";
+    var st = { lat: Number(b.getAttribute("data-lat")), lon: Number(b.getAttribute("data-lon")), nom: nom };
+    carte.closePopup();
+    actionStation(b.getAttribute("data-action"), st);
+  }, true);
+
+  function actionStation(action, st) {
+    etat.etapesManuelles = null; etat.direct = null;
+    if (action === "retirer") {
+      if (memeStation(etat.prise, st)) etat.prise = null;
+      if (memeStation(etat.depot, st)) etat.depot = null;
+      majStations();
+      if (etat.resultat) calculer();
+      return;
+    }
+    if (action === "prise" || action === "depot") {
+      etat[action] = st;
+      var autre = action === "prise" ? "depot" : "prise";
+      if (memeStation(etat[autre], st)) etat[autre] = null;
+      majStations();
+      calculer();
+      return;
+    }
+    // « Itinéraire jusqu'ici » : à pied depuis votre position ; sinon, vous choisissez le départ
+    etat.prise = st; etat.depot = null;
+    majStations();
+    if ($("panneau-itineraire").hidden) ouvrir();
+    if (etat.depart) { calculer(); return; }
+    positionActuelle().then(function (pos) {
+      etat.depart = { lat: pos.lat, lon: pos.lon, nom: "Ma position" };
+      $("it-depart").value = "Ma position";
+      calculer();
+    }).catch(function () {
+      erreur("Votre position n'est pas disponible : choisissez un point de départ, puis appuyez sur Calculer.");
+      $("panneau-itineraire").classList.remove("a-resultat");
+      $("it-depart").focus();
+    });
+  }
+
   // ---------------------------------------------------------------- partager, exporter
 
   function enCoord(p) { return cinq(p.lat) + "," + cinq(p.lon); }
@@ -689,16 +843,22 @@
     var r = etat.resultat;
     if (!r || $("panneau-itineraire").hidden) return "";
     var q = new URLSearchParams();
-    q.set("de", enCoord(r.a)); q.set("a", enCoord(r.b)); q.set("mode", etat.mode);
+    q.set("de", enCoord(r.a));
+    if (!r.seulementAPied) q.set("a", enCoord(r.b));
+    q.set("mode", etat.mode);
     if (r.a.nom && r.a.nom !== "Ma position") q.set("dn", r.a.nom);
-    if (r.b.nom && r.b.nom !== "Ma position") q.set("an", r.b.nom);
+    if (!r.seulementAPied && r.b.nom && r.b.nom !== "Ma position") q.set("an", r.b.nom);
+    if (r.prise) { q.set("prise", enCoord(r.prise)); q.set("pn", r.prise.nom); }
+    if (r.depot) { q.set("depot", enCoord(r.depot)); q.set("qn", r.depot.nom); }
     if (etat.mode === "touristique") q.set("detour", etat.detour);
     return q.toString().replace(/%2C/g, ",");
   };
 
   /* Même trajet dans Google Maps, en mode vélo : départ, arrivée et étapes (Google calcule son propre tracé) */
   function lienGoogleMaps(r) {
-    var q = "api=1&travelmode=bicycling&origin=" + enCoord(r.a) + "&destination=" + enCoord(r.b);
+    if (r.seulementAPied) return "https://www.google.com/maps/dir/?api=1&travelmode=walking&origin=" + enCoord(r.a) + "&destination=" + enCoord(r.b);
+    // Avec des stations : la partie à vélo seulement (Google Maps ne mélange pas marche et vélo dans un même lien)
+    var q = "api=1&travelmode=bicycling&origin=" + enCoord(r.aVelo || r.a) + "&destination=" + enCoord(r.bVelo || r.b);
     if (r.etapes.length) q += "&waypoints=" + r.etapes.map(enCoord).join("%7C");
     return "https://www.google.com/maps/dir/?" + q;
   }
@@ -712,16 +872,25 @@
 
   function xml(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
+  /* Lignes du trajet dans l'ordre : à pied, à vélo, à pied */
+  function parties(r) {
+    var l = [];
+    (r.pieds || []).forEach(function (p) { if (p.vers === r.prise) l.push(p.trajet.ligne); });
+    if (r.trajet) l.push(r.trajet.ligne);
+    (r.pieds || []).forEach(function (p) { if (p.de === r.depot) l.push(p.trajet.ligne); });
+    return l;
+  }
+
   function telechargerGPX() {
     var r = etat.resultat;
     if (!r) return;
-    var nom = "Itinéraire vélo" + (r.a.nom ? " — " + r.a.nom : "") + (r.b.nom ? " → " + r.b.nom : "");
+    var nom = (r.seulementAPied ? "Itinéraire à pied" : "Itinéraire vélo") + (r.a.nom ? " — " + r.a.nom : "") + (r.b.nom ? " → " + r.b.nom : "");
     var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Carte Vélo France" xmlns="http://www.topografix.com/GPX/1/1">\n' +
       "<metadata><name>" + xml(nom) + "</name></metadata>\n" +
       r.etapes.map(function (l, i) { return '<wpt lat="' + l.lat + '" lon="' + l.lon + '"><name>' + xml((i + 1) + ". " + l.nom) + "</name></wpt>\n"; }).join("") +
-      "<trk><name>" + xml(nom) + "</name><trkseg>\n" +
-      r.trajet.ligne.map(function (p) { return '<trkpt lat="' + p[0] + '" lon="' + p[1] + '"/>'; }).join("\n") +
-      "\n</trkseg></trk>\n</gpx>\n";
+      "<trk><name>" + xml(nom) + "</name>\n" + parties(r).map(function (ligne) {
+        return "<trkseg>\n" + ligne.map(function (p) { return '<trkpt lat="' + p[0] + '" lon="' + p[1] + '"/>'; }).join("\n") + "\n</trkseg>";
+      }).join("\n") + "\n</trk>\n</gpx>\n";
     var lien = document.createElement("a");
     lien.href = URL.createObjectURL(new Blob([gpx], { type: "application/gpx+xml" }));
     lien.download = "itineraire-velo.gpx";
@@ -778,10 +947,12 @@
       return m ? { lat: Number(m[1]), lon: Number(m[2]), nom: nom || null } : null;
     };
     var a = lire(q.get("de"), q.get("dn")), b = lire(q.get("a"), q.get("an"));
-    if (!a || !b) return;
-    etat.depart = a; etat.arrivee = b;
+    var prise = lire(q.get("prise"), q.get("pn") || "Station"), depot = lire(q.get("depot"), q.get("qn") || "Station");
+    if (!a || (!b && !prise)) return;
+    etat.depart = a; etat.arrivee = b; etat.prise = prise; etat.depot = depot;
     $("it-depart").value = a.nom || "Point de départ";
-    $("it-arrivee").value = b.nom || "Point d'arrivée";
+    if (b) $("it-arrivee").value = b.nom || "Point d'arrivée";
+    majStations();
     if (MODES[q.get("mode")]) {
       etat.mode = q.get("mode");
       document.querySelector('input[name="it-mode"][value="' + etat.mode + '"]').checked = true;

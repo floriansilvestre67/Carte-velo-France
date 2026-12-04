@@ -194,7 +194,8 @@
           if (s[5] === 1) m.setStyle({ fillColor: "#ffffff", color: "#0e7c5a", weight: 2 });
           m.bindPopup("<strong>" + echapper(s[2] || "Station") + "</strong><br>" +
             (s[5] === 1 ? "Zone de stationnement d'un service en free-floating<br>" : "") + echapper(velos) +
-            "<br><small>" + echapper(donnees.systemes[s[4]] || "") + "</small>");
+            "<br><small>" + echapper(donnees.systemes[s[4]] || "") + "</small>" +
+            '<div class="actions-station"></div>');                 // boutons d'itinéraire (js/itineraire.js)
           return m;
         }));
         couches.vls = g;

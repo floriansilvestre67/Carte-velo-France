@@ -429,7 +429,7 @@
       if (calques.noms.indexOf(nom) >= 0) calques.basculer(nom, true);
     });
     var lieu = lireCoordonnees(q.get("lieu")), ici = lireCoordonnees(q.get("ici"));
-    if (q.get("de") && q.get("a")) { /* itinéraire partagé : ouvert par js/itineraire.js */ }
+    if (q.get("de") && (q.get("a") || q.get("prise"))) { /* itinéraire partagé : ouvert par js/itineraire.js */ }
     else if (lieu || ici) {
       // Adresse ou position choisie sur la page d'accueil : repère bien visible, zoom dessus,
       // et fiche de la commune (sans recadrer sur toute la commune)
